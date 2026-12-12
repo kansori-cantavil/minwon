@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — api.js (v: 20261212a)
+/* 칸소리 민원 창구 — api.js (v: 20261212b)
    Supabase REST(anon 키 전용) + 관리자 RPC. 모든 요청에 10초 AbortController 타임아웃. */
 (function () {
   var K = (window.KM = window.KM || {});
@@ -73,6 +73,13 @@
       if (!r.ok) throw r;
       return [];
     });
+  }
+
+  // 이번 달 상태만 한 번에 받아 KPI 3개를 로컬에서 계산 (왕복 1회)
+  function monthStatuses(since) {
+    return req(VIEW + '?select=status&submitted_at=gte.' + encodeURIComponent(since) + '&limit=1000')
+      .then(function (r) { return (r.ok && Array.isArray(r.data)) ? r.data : []; })
+      .catch(function () { return []; });
   }
 
   function countPublic(f) {
@@ -155,6 +162,7 @@
     rpc: rpc,
     listPublic: listPublic,
     countPublic: countPublic,
+    monthStatuses: monthStatuses,
     submit: submit,
     getTicket: getTicket,
     ticketWithRetry: ticketWithRetry,

@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — app.js (v: 20261212a) */
+/* 칸소리 민원 창구 — app.js (v: 20261212b) */
 (function () {
   var K = window.KM;
 

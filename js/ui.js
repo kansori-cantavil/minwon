@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — ui.js (v: 20261212a) */
+/* 칸소리 민원 창구 — ui.js (v: 20261212b) */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -256,15 +256,21 @@
   }
 
   function updateKpi() {
-    var since = U.monthStartIso();
     var t = U.$('#kpi-total'), o = U.$('#kpi-open'), d = U.$('#kpi-done');
     function put(el, n) {
       if (!el) return;
       el.innerHTML = (n == null ? '–' : n) + '<i>건</i>';
     }
-    A.countPublic({ since: since }).then(function (n) { put(t, n); });
-    A.countPublic({ since: since, status: 'open' }).then(function (n) { put(o, n); });
-    A.countPublic({ since: since, status: 'completed' }).then(function (n) { put(d, n); });
+    A.monthStatuses(U.monthStartIso()).then(function (rows) {
+      var open = 0, done = 0;
+      rows.forEach(function (r) {
+        if (r.status === 'received' || r.status === 'reviewing' || r.status === 'working') open++;
+        else if (r.status === 'completed') done++;
+      });
+      put(t, rows.length);
+      put(o, open);
+      put(d, done);
+    });
   }
 
   /* 공감 */
