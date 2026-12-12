@@ -250,28 +250,37 @@
     var list = el('adm-list');
     var data = rows || ST.rows;
     var html = data.map(adminCard).join('');
-    if (append) list.insertAdjacentHTML('beforeend', html);
-    else list.innerHTML = html;
-    U.$$('img[data-img]', list).forEach(function (img) {
-      img.addEventListener('click', function () { K.ui.lightbox(img.getAttribute('data-img')); });
-    });
-    U.$$('[data-save]', list).forEach(function (b) {
-      b.addEventListener('click', function () {
-        var card = b.closest('[data-card]');
-        if (card) save(card, b);
+    var fresh = list;   // 새로 그린 카드만 이벤트를 붙인다(더 보기 때 기존 카드에 중복 바인딩 방지)
+    if (append) {
+      var from = list.children.length;
+      list.insertAdjacentHTML('beforeend', html);
+      fresh = Array.prototype.slice.call(list.children, from);
+    } else {
+      list.innerHTML = html;
+    }
+    var roots = Array.isArray(fresh) ? fresh : [fresh];
+    roots.forEach(function (root) {
+      U.$$('img[data-img]', root).forEach(function (img) {
+        img.addEventListener('click', function () { K.ui.lightbox(img.getAttribute('data-img')); });
       });
-    });
-    U.$$('[data-seg]', list).forEach(function (seg) {
-      U.$$('[data-set]', seg).forEach(function (s) {
-        s.addEventListener('click', function () {
-          U.$$('[data-set]', seg).forEach(function (x) {
-            x.classList.remove('on', 'reviewing', 'working', 'completed', 'rejected');
-          });
-          s.classList.add('on', s.getAttribute('data-set'));
+      U.$$('[data-save]', root).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var card = b.closest('[data-card]');
+          if (card) save(card, b);
         });
       });
+      U.$$('[data-seg]', root).forEach(function (seg) {
+        U.$$('[data-set]', seg).forEach(function (s) {
+          s.addEventListener('click', function () {
+            U.$$('[data-set]', seg).forEach(function (x) {
+              x.classList.remove('on', 'reviewing', 'working', 'completed', 'rejected');
+            });
+            s.classList.add('on', s.getAttribute('data-set'));
+          });
+        });
+      });
+      bindDup(root);
     });
-    bindDup(list);
     var empty = el('adm-empty');
     if (empty) {
       empty.hidden = ST.rows.length > 0 || ST.loading;
@@ -501,17 +510,20 @@
     bindDup(card);
   }
 
-  function bindDup(scope) {
-    U.$$('[data-dup-open]', scope).forEach(function (b) {
-      b.addEventListener('click', function () {
-        var card = b.closest('[data-card]');
-        if (card) openDupSheet(card.getAttribute('data-card'));
+  function bindDup(root) {
+    var roots = Array.isArray(root) ? root : [root];
+    roots.forEach(function (scope) {
+      U.$$('[data-dup-open]', scope).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var card = b.closest('[data-card]');
+          if (card) openDupSheet(card.getAttribute('data-card'));
+        });
       });
-    });
-    U.$$('[data-dup-clear]', scope).forEach(function (b) {
-      b.addEventListener('click', function () {
-        var card = b.closest('[data-card]');
-        if (card) setDup(card, null, b);
+      U.$$('[data-dup-clear]', scope).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var card = b.closest('[data-card]');
+          if (card) setDup(card, null, b);
+        });
       });
     });
   }
