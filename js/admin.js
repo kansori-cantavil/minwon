@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261212b)
+/* 칸소리 민원 창구 — admin.js (v: 20261212c)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐). */
 (function () {
@@ -36,7 +36,7 @@
     v.form.hidden = name !== 'form';
     v.admin.hidden = name !== 'admin';
     el('bottombar').hidden = name !== 'list';
-    window.scrollTo(0, 0);
+    U.resetScroll();
   }
 
   function open() {
@@ -72,6 +72,7 @@
     el('adm-panel').hidden = true;
     el('adm-title').textContent = '관리 모드';
     el('adm-sub').textContent = '관리사무소 · 칸소리 임원 전용';
+    el('btn-adm-pw').hidden = true;
     var pw = el('adm-pw');
     if (pw) pw.value = '';
     setTimeout(function () { try { pw.focus(); } catch (e) {} }, 200);
@@ -80,6 +81,7 @@
   function showPanel() {
     el('adm-login').hidden = true;
     el('adm-panel').hidden = false;
+    el('btn-adm-pw').hidden = false;
     el('adm-title').textContent = ST.role === 'staff' ? '칸소리 임원 모드' : '관리사무소 모드';
     el('adm-sub').textContent = ST.role === 'staff' ? '민원 처리 · 통계 · 일괄등록(준비 중)' : '민원 상태 변경과 회신 작성';
     el('adm-role-pill').textContent = C.ROLES[ST.role] || '관리자';
@@ -362,28 +364,76 @@
     });
   }
 
+  /* 비밀번호 변경 — 평소에는 숨기고 헤더의 「비밀번호 변경」 버튼을 눌렀을 때만 시트로 열린다 */
+  function openPwSheet() {
+    if (!ST.token) { showLogin(); return; }
+    var html = '<button class="x" data-close="1" aria-label="닫기">✕</button>' +
+      '<h3>비밀번호 변경</h3>' +
+      '<p class="sub">' + U.esc(C.ROLES[ST.role] || '관리자') + ' 비밀번호를 바꿉니다. 새 비밀번호는 8자 이상으로 정해 주세요.</p>' +
+      '<label class="fl" for="pw-cur">현재 비밀번호</label>' +
+      '<input class="inp" type="password" id="pw-cur" autocomplete="current-password" placeholder="현재 비밀번호">' +
+      '<label class="fl" for="pw-new">새 비밀번호 <span class="hint">8자 이상</span></label>' +
+      '<input class="inp" type="password" id="pw-new" autocomplete="new-password" placeholder="새 비밀번호">' +
+      '<p class="err" id="pw-err" hidden></p>' +
+      '<div class="sheet-acts">' +
+      '<button type="button" class="btn-line" data-close="1">닫기</button>' +
+      '<button type="button" class="btn-solid" id="pw-save">변경하기</button></div>';
+    var sheet = K.ui.sheet(html);
+    var save = U.$('#pw-save', sheet);
+    if (save) save.addEventListener('click', changePw);
+    U.$$('#pw-cur, #pw-new', sheet).forEach(function (inp) {
+      inp.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          if (inp.id === 'pw-cur') { try { U.$('#pw-new', sheet).focus(); } catch (x) {} }
+          else changePw();
+        }
+      });
+    });
+    setTimeout(function () { try { U.$('#pw-cur', sheet).focus(); } catch (e) {} }, 220);
+  }
+
   function changePw() {
-    var cur = el('adm-cur').value;
-    var nw = el('adm-new').value;
-    if (!cur || !nw) { U.toast('현재·새 비밀번호를 모두 입력해 주세요'); return; }
-    if (nw.length < 8) { U.toast('새 비밀번호는 8자 이상으로 정해 주세요'); return; }
-    var btn = el('adm-pw-btn');
+    var cur = el('pw-cur') ? el('pw-cur').value : '';
+    var nw = el('pw-new') ? el('pw-new').value : '';
+    var errEl = el('pw-err');
+    function show(msg) {
+      if (!errEl) { U.toast(msg); return; }
+      errEl.hidden = false;
+      errEl.textContent = msg;
+    }
+    if (!cur) { show('현재 비밀번호를 입력해 주세요'); return; }
+    if (nw.length < 8) { show('새 비밀번호는 8자 이상으로 정해 주세요'); return; }
+    if (cur === nw) { show('지금과 다른 비밀번호로 정해 주세요'); return; }
+    if (errEl) errEl.hidden = true;
+    var btn = el('pw-save');
+    if (!btn) return;
+    var label = btn.textContent;
     btn.disabled = true;
     btn.textContent = '바꾸는 중…';
     A.admin.changePw(ST.token, cur, nw).then(function (r) {
       btn.disabled = false;
-      btn.textContent = '비밀번호 바꾸기';
+      btn.textContent = label;
       var d = r.data || {};
       if (r.ok && d.ok) {
-        el('adm-cur').value = ''; el('adm-new').value = '';
+        K.ui.closeSheet();
         U.toast('비밀번호를 바꿨어요');
-      } else {
-        U.toast(errMsg(d.error));
+        return;
       }
+      if (d.error === 'unauthorized') {
+        K.session.del('km_adm_token');
+        K.session.del('km_adm_role');
+        ST.token = '';
+        K.ui.closeSheet();
+        showLogin();
+        U.toast(errMsg('unauthorized'));
+        return;
+      }
+      show(errMsg(d.error));
     }).catch(function () {
       btn.disabled = false;
-      btn.textContent = '비밀번호 바꾸기';
-      U.toast('비밀번호를 바꾸지 못했어요');
+      btn.textContent = label;
+      show('서버에 연결하지 못했어요. 잠시 후 다시 시도해 주세요');
     });
   }
 
@@ -421,7 +471,8 @@
       });
     }
     el('adm-logout').addEventListener('click', logout);
-    el('adm-pw-btn').addEventListener('click', changePw);
+    var pwBtn = el('btn-adm-pw');
+    if (pwBtn) pwBtn.addEventListener('click', openPwSheet);
     var more = el('adm-more-btn');
     if (more) more.addEventListener('click', function () { loadList(false); });
     var sort = el('adm-sort');
@@ -439,5 +490,5 @@
     });
   }
 
-  K.admin = { init: init, open: open, close: close };
+  K.admin = { init: init, open: open, close: close, openPwSheet: openPwSheet };
 })();

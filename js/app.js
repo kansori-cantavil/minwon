@@ -1,6 +1,9 @@
-/* 칸소리 민원 창구 — app.js (v: 20261212b) */
+/* 칸소리 민원 창구 — app.js (v: 20261212c) */
 (function () {
   var K = window.KM;
+
+  // 브라우저가 뒤로가기·새로고침 때 예전 스크롤 위치를 되살리는 것을 끈다(모바일 화면이 어긋나는 원인)
+  try { if ('scrollRestoration' in history) history.scrollRestoration = 'manual'; } catch (e) {}
 
   function isAdminPath() {
     return /[?&]admin(=|&|$)/.test(location.search) || /[?&]admin\b/.test(location.search);

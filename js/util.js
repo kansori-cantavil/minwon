@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — util.js (v: 20261212b) */
+/* 칸소리 민원 창구 — util.js (v: 20261212c) */
 (function () {
   var K = (window.KM = window.KM || {});
   var U = {};
@@ -74,6 +74,31 @@
 
   U.$ = function (sel, root) { return (root || document).querySelector(sel); };
   U.$$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  // 화면 전환·뒤로가기·시트 닫기 뒤 스크롤을 항상 '맨 위·왼쪽 0'으로 되돌린다.
+  // iOS Safari 는 window.scrollTo 만으로는 이전 위치가 남을 때가 있어 문서·컨테이너까지 함께 맞춘다.
+  U.resetScroll = function () {
+    try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }
+    catch (e) { try { window.scrollTo(0, 0); } catch (e2) {} }
+    try {
+      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    } catch (e) {}
+    var mains = ['#list-main', '#adm-main'];
+    for (var i = 0; i < mains.length; i++) {
+      var m = U.$(mains[i]);
+      if (m) { try { m.scrollTop = 0; } catch (e) {} }
+    }
+  };
+
+  // 세로 위치까지 지정해 되돌린다(시트를 닫고 원래 보던 자리로 복귀).
+  U.scrollToY = function (y) {
+    var top = Math.max(0, Math.round(y || 0));
+    try { window.scrollTo({ top: top, left: 0, behavior: 'instant' }); }
+    catch (e) { try { window.scrollTo(0, top); } catch (e2) {} }
+    if (window.scrollX !== 0) { try { window.scrollTo({ top: top, left: 0, behavior: 'instant' }); } catch (e) {} }
+  };
 
   U.toast = function (msg, ms) {
     var t = U.$('#toast');

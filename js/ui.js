@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — ui.js (v: 20261212b) */
+/* 칸소리 민원 창구 — ui.js (v: 20261212c) */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -22,15 +22,20 @@
     '<path d="M7 9.5 11 3a2 2 0 0 1 2 2v3.5h4.6a2 2 0 0 1 2 2.4l-1 6A2 2 0 0 1 16.6 21H7z" fill="currentColor" fill-opacity=".12"/></svg>';
 
   /* ───────────── 시트(모달) ───────────── */
+  var sheetScrollY = 0;
+
   function closeSheet() {
     var root = U.$('#modal-root');
     root.classList.remove('on');
     root.innerHTML = '';
     document.body.classList.remove('lock');
+    // 잠금을 풀면 이전 스크롤 위치가 남거나 밀리는 경우가 있어 보던 자리로 정확히 되돌린다
+    U.scrollToY(sheetScrollY);
   }
 
   function sheet(html, opts) {
     opts = opts || {};
+    if (!document.body.classList.contains('lock')) sheetScrollY = window.scrollY || window.pageYOffset || 0;
     var root = U.$('#modal-root');
     root.innerHTML = '<div class="sheet-bg" data-close="1"></div><div class="sheet" role="dialog" aria-modal="true">' +
       html + '</div>';
@@ -319,7 +324,7 @@
     S.views.form.hidden = false;
     S.views.admin.hidden = true;
     U.$('#bottombar').hidden = true;
-    window.scrollTo(0, 0);
+    U.resetScroll();
     fillIdHo();
     if (!history.state || history.state.v !== 'form') {
       try { history.pushState({ v: 'form' }, ''); } catch (e) {}
@@ -331,7 +336,7 @@
     S.views.list.hidden = false;
     S.views.admin.hidden = true;
     U.$('#bottombar').hidden = false;
-    window.scrollTo(0, 0);
+    U.resetScroll();
     if (push !== false) {
       try { history.replaceState({ v: 'list' }, '', location.pathname); } catch (e) {}
     }
@@ -698,6 +703,7 @@
     });
     var foot = U.$('#list-foot');
     if (foot) foot.hidden = S.mode === 'mine';
+    U.resetScroll();
     loadList(true);
     if (S.mode === 'all') updateKpi();
   }
@@ -729,7 +735,7 @@
         var t = b.getAttribute('data-tab');
         if (t === 'form') { showForm(); return; }
         if (!S.views.list.hidden && ((t === 'mine' && S.mode === 'mine') || (t === 'all' && S.mode === 'all'))) {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
+          U.resetScroll();
           return;
         }
         showList();
@@ -738,8 +744,27 @@
     });
 
     window.addEventListener('popstate', function () {
-      if (S.views.form.hidden === false) showList(false);
+      if (S.views.form.hidden === false) {
+        showList(false);
+        return;
+      }
+      U.resetScroll();
     });
+
+    // iOS Safari: 입력 후 화면이 가로로 밀리거나 확대가 남는 현상을 되돌린다
+    var guard = function () {
+      if (window.scrollX !== 0) {
+        try { window.scrollTo({ top: window.scrollY, left: 0, behavior: 'instant' }); } catch (e) { window.scrollTo(0, window.scrollY); }
+      }
+    };
+    window.addEventListener('focusout', function () { setTimeout(guard, 90); });
+    window.addEventListener('orientationchange', function () { setTimeout(function () { U.resetScroll(); }, 250); });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) U.resetScroll(); });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', function () {
+        if (!window.visualViewport.scale || window.visualViewport.scale === 1) guard();
+      });
+    }
 
     updateKpi();
     if (!opts.skipLoad) {

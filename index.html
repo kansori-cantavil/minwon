@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>죽동 칸타빌 민원 창구</title>
 <meta name="description" content="죽동 칸타빌 입주민 민원 접수·처리 현황 창구 (칸소리 × 관리사무소)">
-<meta name="theme-color" content="#1E3A8A">
+<meta name="theme-color" content="#EDEFF8">
 <meta name="color-scheme" content="light">
 <meta name="format-detection" content="telephone=no">
 <link rel="preconnect" href="https://oyejvhjhnvtsqdyzgduw.supabase.co" crossorigin>
@@ -17,7 +17,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="칸타빌 민원">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/app.css?v=20261212b">
+<link rel="stylesheet" href="css/app.css?v=20261212c">
 </head>
 <body>
 <div class="app" id="app">
@@ -69,7 +69,7 @@
       <div class="list" id="list"></div>
       <p class="empty" id="list-empty" hidden></p>
       <div class="list-more" id="list-more" hidden><button class="btn-more" id="btn-more">더 보기</button></div>
-      <p class="empty" id="list-foot" style="padding:16px 24px 0;font-size:9.5px;color:#AAB2C2">
+      <p class="empty" id="list-foot" style="padding:16px 24px 0;font-size:9.5px;color:#AEA89C">
         동·호수는 게시되지 않고 관리사무소 전달용으로만 쓰입니다
       </p>
     </main>
@@ -187,6 +187,7 @@
           </div>
         </div>
         <div class="hdr-act">
+          <button class="ghost" id="btn-adm-pw" hidden>비밀번호 변경</button>
           <button class="ghost" id="btn-adm-exit">나가기</button>
         </div>
       </div>
@@ -203,7 +204,7 @@
         <input class="inp" type="password" id="adm-pw" autocomplete="current-password" placeholder="비밀번호 입력">
         <p class="err" id="adm-err" hidden></p>
         <button class="btn-primary" id="adm-login-btn" type="submit">들어가기</button>
-        <p class="hint" style="margin:12px 0 0">처음 비밀번호는 칸소리 총무가 보관합니다. 들어간 뒤 아래에서 바꿀 수 있어요.</p>
+        <p class="hint" style="margin:12px 0 0">처음 비밀번호는 칸소리 총무가 보관합니다. 들어간 뒤 위쪽 「비밀번호 변경」에서 바꿀 수 있어요.</p>
       </form>
 
       <div id="adm-panel" hidden>
@@ -247,13 +248,7 @@
         </div>
 
         <div class="adm-foot">
-          <div class="pwform">
-            <div class="fl">비밀번호 변경 <span class="hint">8자 이상</span></div>
-            <input type="password" id="adm-cur" autocomplete="current-password" placeholder="현재 비밀번호">
-            <input type="password" id="adm-new" autocomplete="new-password" placeholder="새 비밀번호">
-            <button type="button" id="adm-pw-btn">비밀번호 바꾸기</button>
-          </div>
-          <button type="button" class="linkbtn" id="adm-logout" style="align-self:center;margin-top:2px">로그아웃</button>
+          <button type="button" class="linkbtn" id="adm-logout">로그아웃</button>
         </div>
       </div>
     </main>
@@ -285,14 +280,14 @@
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="js/config.js?v=20261212b" defer></script>
-<script src="js/util.js?v=20261212b" defer></script>
-<script src="js/storage.js?v=20261212b" defer></script>
-<script src="js/api.js?v=20261212b" defer></script>
-<script src="js/image.js?v=20261212b" defer></script>
-<script src="js/ui.js?v=20261212b" defer></script>
-<script src="js/pwa.js?v=20261212b" defer></script>
-<script src="js/admin.js?v=20261212b" defer></script>
-<script src="js/app.js?v=20261212b" defer></script>
+<script src="js/config.js?v=20261212c" defer></script>
+<script src="js/util.js?v=20261212c" defer></script>
+<script src="js/storage.js?v=20261212c" defer></script>
+<script src="js/api.js?v=20261212c" defer></script>
+<script src="js/image.js?v=20261212c" defer></script>
+<script src="js/ui.js?v=20261212c" defer></script>
+<script src="js/pwa.js?v=20261212c" defer></script>
+<script src="js/admin.js?v=20261212c" defer></script>
+<script src="js/app.js?v=20261212c" defer></script>
 </body>
 </html>
