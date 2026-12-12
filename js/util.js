@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — util.js (v: 20261212c) */
+/* 칸소리 민원 창구 — util.js (v: 20261212d) */
 (function () {
   var K = (window.KM = window.KM || {});
   var U = {};

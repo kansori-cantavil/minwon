@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261212c)
+/* 칸소리 민원 창구 — admin.js (v: 20261212d)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐). */
 (function () {
