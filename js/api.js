@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — api.js (v: 20261212d)
+/* 칸소리 민원 창구 — api.js (v: 20261212e)
    Supabase REST(anon 키 전용) + 관리자 RPC. 모든 요청에 10초 AbortController 타임아웃. */
 (function () {
   var K = (window.KM = window.KM || {});
@@ -94,6 +94,18 @@
     }).catch(function () { return null; });
   }
 
+  // 상단 KPI: 전체 접수 / 처리중 / 완료 / 이번 달 접수 (작은 요청 4개를 동시에)
+  function kpiCounts(since) {
+    return Promise.all([
+      countPublic({}),
+      countPublic({ status: 'open' }),
+      countPublic({ status: 'completed' }),
+      since ? countPublic({ since: since }) : Promise.resolve(null)
+    ]).then(function (a) {
+      return { total: a[0], open: a[1], done: a[2], month: a[3] };
+    }).catch(function () { return { total: null, open: null, done: null, month: null }; });
+  }
+
   function getTicket(id) {
     return req(VIEW + '?select=' + encodeURIComponent('ticket_no,status,submitted_at') +
       '&id=eq.' + encodeURIComponent(id)).then(function (r) {
@@ -163,6 +175,7 @@
     listPublic: listPublic,
     countPublic: countPublic,
     monthStatuses: monthStatuses,
+    kpiCounts: kpiCounts,
     submit: submit,
     getTicket: getTicket,
     ticketWithRetry: ticketWithRetry,
@@ -176,7 +189,13 @@
         return rpc('admin_list_complaints', {
           p_token: token, p_status: o.status || null, p_category: o.category || null,
           p_q: o.q || null, p_sort: o.sort || 'new',
-          p_limit: o.limit || 30, p_offset: o.offset || 0
+          p_limit: o.limit || 30, p_offset: o.offset || 0,
+          p_dup: o.dup || null
+        });
+      },
+      setDuplicate: function (token, id, parentId) {
+        return rpc('admin_set_duplicate', {
+          p_token: token, p_id: id, p_parent_id: parentId || null
         });
       },
       update: function (token, id, status, reply, memo) {

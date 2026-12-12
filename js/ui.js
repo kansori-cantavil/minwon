@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — ui.js (v: 20261212d) */
+/* 칸소리 민원 창구 — ui.js (v: 20261212e) */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -261,20 +261,17 @@
   }
 
   function updateKpi() {
-    var t = U.$('#kpi-total'), o = U.$('#kpi-open'), d = U.$('#kpi-done');
+    var t = U.$('#kpi-total'), o = U.$('#kpi-open'), d = U.$('#kpi-done'), sub = U.$('#kpi-sub');
     function put(el, n) {
       if (!el) return;
       el.innerHTML = (n == null ? '–' : n) + '<i>건</i>';
     }
-    A.monthStatuses(U.monthStartIso()).then(function (rows) {
-      var open = 0, done = 0;
-      rows.forEach(function (r) {
-        if (r.status === 'received' || r.status === 'reviewing' || r.status === 'working') open++;
-        else if (r.status === 'completed') done++;
-      });
-      put(t, rows.length);
-      put(o, open);
-      put(d, done);
+    // 과거 카톡 민원까지 쌓였으므로 KPI는 전체 누적 기준 + 이번 달 접수는 아래에 작게 표시
+    A.kpiCounts(U.monthStartIso()).then(function (c) {
+      put(t, c.total);
+      put(o, c.open);
+      put(d, c.done);
+      if (sub) sub.textContent = '이번 달 ' + (c.month == null ? '–' : c.month) + '건';
     });
   }
 
@@ -372,6 +369,7 @@
       b.addEventListener('click', function () {
         S.form.cat = b.getAttribute('data-fcat');
         renderCats();
+        checkDup();
       });
     });
   }
@@ -492,23 +490,48 @@
     processQueue();
   }
 
-  /* 비슷한 민원 */
+  /* 비슷한 민원 — 분야를 고르거나 제목을 쓰면 진행 중인 민원 1~3건을 작게 안내한다(접수는 막지 않는다) */
   var dupTimer = null;
+  function clearDup() {
+    var box = U.$('#dup-box');
+    if (box) box.innerHTML = '';
+  }
+
   function checkDup() {
     var el = U.$('#f-title');
     var box = U.$('#dup-box');
     if (!el || !box) return;
     var q = el.value.replace(/[,()*%]/g, ' ').trim();
-    if (q.length < 4) { box.innerHTML = ''; return; }
+    var cat = S.form.cat;
+    if (q.length < 2 && !cat) { clearDup(); return; }
     clearTimeout(dupTimer);
     dupTimer = setTimeout(function () {
-      A.listPublic({ q: q, status: 'open', limit: 3, offset: 0 }).then(function (rows) {
-        if (!rows || !rows.length) { box.innerHTML = ''; return; }
+      var params = { status: 'open', limit: 6, offset: 0 };
+      if (q.length >= 2) params.q = q;
+      else params.category = cat;
+      A.listPublic(params).then(function (rows) {
+        if ((!rows || !rows.length) && q.length >= 2 && cat) {
+          // 제목 검색 결과가 없으면 같은 분야의 진행 중 민원으로 다시 안내한다
+          return A.listPublic({ status: 'open', limit: 6, offset: 0, category: cat });
+        }
+        return rows;
+      }).then(function (rows) {
+        if (!rows || !rows.length) { clearDup(); return; }
+        var seen = {};
+        var picked = [];
+        rows.forEach(function (r) {
+          var key = (r.title || '').trim();
+          if (!key || seen[key]) return;
+          seen[key] = 1;
+          picked.push(r);
+        });
+        picked = picked.slice(0, 3);
+        if (!picked.length) { clearDup(); return; }
         var html = '<div class="dup"><div class="dh">' +
           '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>' +
-          '<b>비슷한 진행 중 민원이 있어요</b></div>' +
-          '<p class="ds">새로 접수해도 되고, 같은 불편이면 공감으로 힘을 보태 주세요</p>';
-        rows.forEach(function (r) {
+          '<b>이미 비슷한 민원이 진행 중이에요</b></div>' +
+          '<p class="ds">공감 +1로 함께 힘을 보탤 수 있어요 · 새로 접수해도 괜찮아요</p>';
+        picked.forEach(function (r) {
           html += '<div class="dupitem"><div class="dt"><div class="n">' + U.esc(r.title) + '</div>' +
             '<div class="m">공감 ' + (r.votes_count || 0) + ' · ' + U.esc(r.category) + ' · ' +
             U.esc((C.STATUS[r.status] || {}).label || '') + '</div></div>' +
@@ -521,7 +544,7 @@
           b.addEventListener('click', function () { onVote(b.getAttribute('data-vote'), b); });
         });
       }).catch(function () {});
-    }, 650);
+    }, 520);
   }
 
   function successSheet(row, withoutPhotos) {

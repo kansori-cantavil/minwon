@@ -1,6 +1,7 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261212d)
+/* 칸소리 민원 창구 — admin.js (v: 20261212e)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
-   발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐). */
+   발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐).
+   v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -10,12 +11,22 @@
     role: '',
     tab: 'q',
     status: 'all',
+    dup: 'all',
     sort: 'new',
     offset: 0,
     rows: [],
     total: 0,
+    stats: null,
     loading: false,
     done: false
+  };
+
+  var DUP_ERR = {
+    self_link: '같은 민원끼리는 묶을 수 없어요',
+    cycle: '서로를 대표로 묶을 수 없어요',
+    parent_not_found: '대표 민원을 찾지 못했어요',
+    not_found: '민원을 찾지 못했어요',
+    unauthorized: '로그인이 만료됐어요. 다시 인증해 주세요'
   };
 
   function el(id) { return U.$('#' + id); }
@@ -88,6 +99,7 @@
     el('adm-tab-b-btn').hidden = ST.role !== 'staff';
     if (ST.role === 'office' && ST.tab === 'b') ST.tab = 'q';
     renderTabs();
+    loadSummary();
     loadList(true);
   }
 
@@ -110,19 +122,86 @@
     }).join('');
   }
 
+  function dupTogs() {
+    var items = [['all', '전체'], ['dup', '중복만'], ['unique', '고유만']];
+    return items.map(function (it) {
+      return '<button type="button" class="tog dpf' + (ST.dup === it[0] ? ' on' : '') + '" data-adup="' + it[0] + '">' +
+        it[1] + '</button>';
+    }).join('');
+  }
+
   function renderAdmFilters() {
     var wrap = el('adm-togs');
-    if (!wrap) return;
-    wrap.innerHTML = statusTogs();
-    U.$$('[data-ast]', wrap).forEach(function (b) {
-      b.addEventListener('click', function () {
-        ST.status = b.getAttribute('data-ast');
-        renderAdmFilters();
-        loadList(true);
+    if (wrap) {
+      wrap.innerHTML = statusTogs();
+      U.$$('[data-ast]', wrap).forEach(function (b) {
+        b.addEventListener('click', function () {
+          ST.status = b.getAttribute('data-ast');
+          renderAdmFilters();
+          loadList(true);
+        });
       });
-    });
+    }
+    var dwrap = el('adm-dups');
+    if (dwrap) {
+      dwrap.innerHTML = '<span class="dlabel">중복</span>' + dupTogs();
+      U.$$('[data-adup]', dwrap).forEach(function (b) {
+        b.addEventListener('click', function () {
+          ST.dup = b.getAttribute('data-adup');
+          renderAdmFilters();
+          loadList(true);
+        });
+      });
+    }
     var sort = el('adm-sort');
     if (sort) sort.childNodes[0].nodeValue = ST.sort === 'votes' ? '공감순' : '최신순';
+  }
+
+  /* ───── 중복 통계 요약 (민원 처리 탭 상단) ───── */
+  function fmt(n) { return (n == null ? '–' : n); }
+
+  function loadSummary() {
+    var box = el('adm-sum');
+    if (!box || !ST.token) return;
+    A.admin.stats(ST.token).then(function (r) {
+      if (!r.ok || !r.data || r.data.ok === false) return;
+      ST.stats = r.data;
+      renderSummary();
+    }).catch(function () {});
+  }
+
+  function renderSummary() {
+    var box = el('adm-sum');
+    var d = ST.stats;
+    if (!box || !d) return;
+    box.innerHTML =
+      '<div class="asum">' +
+      '<div class="as"><b>' + fmt(d.total) + '</b><span>전체 접수</span></div>' +
+      '<div class="as dp"><b>' + fmt(d.duplicates) + '</b><span>중복</span></div>' +
+      '<div class="as un"><b>' + fmt(d.uniques) + '</b><span>고유 민원</span></div>' +
+      '<div class="as op"><b>' + fmt(d.open_unique) + '</b><span>처리중</span></div>' +
+      '<div class="as dn"><b>' + fmt(d.completed_unique) + '</b><span>완료</span></div>' +
+      '</div>' +
+      '<p class="asum-n">처리중·완료는 <b>중복 제외(고유)</b> 기준</p>';
+    box.hidden = false;
+  }
+
+  function dupRowHtml(r) {
+    if (r.duplicate_of) {
+      var label = r.dup_ticket_no ? r.dup_ticket_no : '대표 민원';
+      var title = r.dup_title ? ' · ' + U.clip(r.dup_title, 18) : '';
+      return '<div class="duprow on" data-duprow>' +
+        '<span class="dupk">중복</span>' +
+        '<span class="dupt" data-duptext>대표 ' + U.esc(label + title) + '</span>' +
+        '<button type="button" class="dupbtn" data-dup-open>변경</button>' +
+        '<button type="button" class="dupbtn x" data-dup-clear>해제</button></div>';
+    }
+    return '<div class="duprow" data-duprow>' +
+      '<button type="button" class="dupbtn add" data-dup-open>중복 표시</button></div>';
+  }
+
+  function dupBadgeHtml(r) {
+    return r.duplicate_of ? '<span class="badge b-dup" data-dupb>중복</span>' : '';
   }
 
   var SEG = [['reviewing', '검토중'], ['working', '처리중'], ['completed', '처리완료'], ['rejected', '처리불가']];
@@ -132,8 +211,9 @@
     var photos = Array.isArray(r.photo_urls) ? r.photo_urls : [];
     var loc = '';
     for (var i = 0; i < C.LOCATIONS.length; i++) if (C.LOCATIONS[i].k === r.location_type) loc = C.LOCATIONS[i].v;
-    var h = '<article class="ocard" data-card="' + U.esc(r.id) + '">';
+    var h = '<article class="ocard' + (r.duplicate_of ? ' isdup' : '') + '" data-card="' + U.esc(r.id) + '">';
     h += '<div class="otop"><span class="badge ' + st.cls + '" data-badge>' + U.esc(st.label) + '</span>' +
+      dupBadgeHtml(r) +
       '<span class="cat">' + U.esc(r.category || '') + '</span>' +
       '<span class="num">' + U.esc(r.ticket_no || '') + '</span></div>';
     h += '<h3>' + U.esc(r.title) + '</h3>';
@@ -150,6 +230,7 @@
       });
       h += '</div>';
     }
+    h += '<div class="dupwrap">' + dupRowHtml(r) + '</div>';
     h += '<div class="seg4" data-seg>' + SEG.map(function (s) {
       return '<button type="button" class="s' + (r.status === s[0] ? ' on ' + s[0] : '') + '" data-set="' + s[0] + '">' +
         s[1] + '</button>';
@@ -190,6 +271,7 @@
         });
       });
     });
+    bindDup(list);
     var empty = el('adm-empty');
     if (empty) {
       empty.hidden = ST.rows.length > 0 || ST.loading;
@@ -215,7 +297,7 @@
     } else if (btn) { btn.disabled = true; btn.textContent = '불러오는 중…'; }
 
     A.admin.list(ST.token, {
-      status: ST.status, sort: ST.sort, limit: 30, offset: ST.offset
+      status: ST.status, sort: ST.sort, dup: ST.dup, limit: 30, offset: ST.offset
     }).then(function (r) {
       ST.loading = false;
       if (!r.ok || !r.data) throw r;
@@ -230,7 +312,8 @@
       ST.done = rows.length < 30;
       renderRows(!reset, rows);
       var noReply = ST.rows.filter(function (x) { return !x.public_reply && x.status !== 'completed' && x.status !== 'rejected'; }).length;
-      el('adm-count').textContent = '전체 ' + ST.total + '건 · 불러온 ' + ST.rows.length + '건';
+      var dupNote = ST.dup === 'dup' ? '중복만 ' : ST.dup === 'unique' ? '고유만 ' : '';
+      el('adm-count').textContent = dupNote + '전체 ' + ST.total + '건 · 불러온 ' + ST.rows.length + '건';
       el('adm-count2').textContent = '회신 대기 ' + noReply + '건 · 저장하면 입주민 화면에 바로 반영됩니다';
       if (more) more.hidden = ST.done || !ST.rows.length;
       if (btn) { btn.disabled = false; btn.textContent = '더 보기'; }
@@ -286,6 +369,153 @@
     });
   }
 
+  /* ───── 중복 지정 시트 (대표 민원 검색·선택) ───── */
+  function openDupSheet(id) {
+    if (!ST.token) { showLogin(); return; }
+    var row = null;
+    ST.rows.forEach(function (x) { if (x.id === id) row = x; });
+    var html = '<button class="x" data-close="1" aria-label="닫기">✕</button>' +
+      '<h3>대표 민원 선택</h3>' +
+      '<p class="sub">' + (row && row.ticket_no ? '<b>' + U.esc(row.ticket_no) + '</b> ' : '') +
+      '민원을 다른 민원의 <b>중복</b>으로 묶으면 임원·관리사무소 화면에 표시되고, 통계에서 고유 민원으로 세지 않습니다.</p>' +
+      '<input class="inp" id="dup-q" placeholder="제목·민원번호로 찾기" autocomplete="off">' +
+      '<div class="duplist" id="dup-list"><p class="empty" style="padding:16px 0">불러오는 중…</p></div>' +
+      '<div class="sheet-acts"><button type="button" class="btn-line" data-close="1">닫기</button></div>';
+    var sheet = K.ui.sheet(html);
+    var q = U.$('#dup-q', sheet);
+    var listEl = U.$('#dup-list', sheet);
+    var timer = null;
+
+    function render(cands) {
+      var items = (cands || []).filter(function (c) { return c.id !== id; });
+      if (!items.length) {
+        listEl.innerHTML = '<p class="empty" style="padding:16px 0">' +
+          (row && row.duplicate_of ? '다른 민원이 없어요' : '검색 결과가 없어요') + '</p>';
+        return;
+      }
+      listEl.innerHTML = items.map(function (c) {
+        var st = C.STATUS[c.status] || { label: c.status, cls: 'b-new' };
+        return '<button type="button" class="ducand" data-pick="' + U.esc(c.id) + '">' +
+          '<span class="dt"><span class="n">' + U.esc(c.title) + '</span>' +
+          '<span class="m">' + U.esc(c.ticket_no || '') + ' · ' + U.esc(c.category || '') + ' · ' +
+          U.esc(U.mmdd(c.submitted_at)) + ' · ' + U.esc(st.label) +
+          (c.duplicate_of ? ' · 이미 중복' : '') + '</span></span>' +
+          '<span class="pk">선택</span></button>';
+      }).join('');
+      U.$$('[data-pick]', listEl).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var parentId = b.getAttribute('data-pick');
+          U.$$('[data-pick]', listEl).forEach(function (x) { x.disabled = true; });
+          b.querySelector('.pk').textContent = '저장 중…';
+          var card = U.$('[data-card="' + id + '"]', el('adm-list'));
+          setDup(card, parentId, b, function (ok) {
+            if (ok) K.ui.closeSheet();
+            else {
+              U.$$('[data-pick]', listEl).forEach(function (x) { x.disabled = false; });
+              b.querySelector('.pk').textContent = '선택';
+            }
+          });
+        });
+      });
+    }
+
+    function search() {
+      var text = (q.value || '').replace(/[,()*%]/g, ' ').trim();
+      A.admin.list(ST.token, { q: text || null, sort: 'new', limit: 20, offset: 0 }).then(function (r) {
+        if (!r.ok || !r.data || r.data.ok === false) {
+          if (r.data && r.data.error === 'unauthorized') { K.session.del('km_adm_token'); K.ui.closeSheet(); showLogin(); }
+          listEl.innerHTML = '<p class="empty" style="padding:16px 0">목록을 불러오지 못했어요</p>';
+          return;
+        }
+        render(r.data.rows || []);
+      }).catch(function () {
+        listEl.innerHTML = '<p class="empty" style="padding:16px 0">목록을 불러오지 못했어요</p>';
+      });
+    }
+
+    if (q) {
+      q.addEventListener('input', function () {
+        clearTimeout(timer);
+        timer = setTimeout(search, 420);
+      });
+    }
+    search();
+  }
+
+  /* 중복 표시/해제 — 성공하면 카드만 다시 그려 편집 중인 회신·내부메모는 건드리지 않는다 */
+  function setDup(card, parentId, btn, done) {
+    if (!card) return;
+    var id = card.getAttribute('data-card');
+    var label = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '저장 중…'; }
+    A.admin.setDuplicate(ST.token, id, parentId).then(function (r) {
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+      var d = r.data || {};
+      if (r.ok && d.ok) {
+        var row = d.row || {};
+        ST.rows.forEach(function (x) {
+          if (x.id === id) {
+            x.duplicate_of = row.duplicate_of || null;
+            x.dup_ticket_no = row.dup_ticket_no || null;
+            x.dup_title = row.dup_title || null;
+          }
+        });
+        patchDup(card, row);
+        U.toast(parentId ? '중복으로 표시했어요' : '중복 표시를 해제했어요');
+        loadSummary();
+        if (done) done(true);
+        return;
+      }
+      if (d.error === 'unauthorized') { K.session.del('km_adm_token'); showLogin(); }
+      U.toast(DUP_ERR[d.error] || '중복 표시를 저장하지 못했어요', 2600);
+      if (done) done(false);
+    }).catch(function () {
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+      U.toast('중복 표시를 저장하지 못했어요. 다시 시도해 주세요', 2600);
+      if (done) done(false);
+    });
+  }
+
+  function patchDup(card, row) {
+    var old = card.querySelector('[data-duprow]');
+    if (old) {
+      var wrap = document.createElement('div');
+      wrap.innerHTML = dupRowHtml(row);
+      var fresh = wrap.firstChild;
+      old.parentNode.replaceChild(fresh, old);
+    }
+    var b = card.querySelector('[data-dupb]');
+    if (row.duplicate_of) {
+      if (!b) {
+        var head = card.querySelector('.otop');
+        var badge = card.querySelector('[data-badge]');
+        if (head && badge) {
+          badge.insertAdjacentHTML('afterend', '<span class="badge b-dup" data-dupb>중복</span>');
+        }
+      }
+      card.classList.add('isdup');
+    } else {
+      if (b) b.remove();
+      card.classList.remove('isdup');
+    }
+    bindDup(card);
+  }
+
+  function bindDup(scope) {
+    U.$$('[data-dup-open]', scope).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var card = b.closest('[data-card]');
+        if (card) openDupSheet(card.getAttribute('data-card'));
+      });
+    });
+    U.$$('[data-dup-clear]', scope).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var card = b.closest('[data-card]');
+        if (card) setDup(card, null, b);
+      });
+    });
+  }
+
   function loadStats() {
     var wrap = el('adm-tab-s');
     if (!wrap) return;
@@ -306,22 +536,37 @@
           '<div class="fill" style="width:' + pct + '%"></div></div><span class="p">' + pct + '%</span></div>';
       }).join('') : '<p class="sub">이번 달 접수된 민원이 없어요.</p>';
       var st = d.by_status || {};
+      var stu = d.by_status_unique || {};
+      var dupN = d.duplicates || 0, uniN = d.uniques == null ? 0 : d.uniques;
+      function u(k) { return stu[k] || 0; }
+      function all(k) { return st[k] || 0; }
       wrap.innerHTML = '<div class="adm-stats">' +
-        '<div class="acard"><h3>이번 달 현황</h3><div class="sub">' + U.esc(d.ym) + ' · 전체 ' + d.total + '건</div>' +
+        '<div class="acard"><h3>전체 · 중복 · 고유</h3><div class="sub">전체 누적 · 중복 제외 기준</div>' +
+        '<div class="stats-row">' +
+        '<div class="stat"><div class="v">' + fmt(d.total) + '</div><div class="l">전체 접수</div></div>' +
+        '<div class="stat dp"><div class="v">' + fmt(dupN) + '</div><div class="l">중복</div></div>' +
+        '<div class="stat un"><div class="v">' + fmt(uniN) + '</div><div class="l">고유 민원</div></div>' +
+        '</div>' +
+        '<div class="stats-row">' +
+        '<div class="stat"><div class="v">' + fmt(d.open_unique) + '<i>건</i></div><div class="l">처리중(고유)</div></div>' +
+        '<div class="stat"><div class="v">' + fmt(d.completed_unique) + '<i>건</i></div><div class="l">완료(고유)</div></div>' +
+        '</div></div>' +
+        '<div class="acard" style="margin-top:9px"><h3>이번 달 현황</h3><div class="sub">' + U.esc(d.ym) + ' · 전체 ' + d.total + '건</div>' +
         '<div class="stats-row">' +
         '<div class="stat"><div class="v">' + d.month + '<i>건</i></div><div class="l">이번 달 접수</div></div>' +
         '<div class="stat"><div class="v">' + (d.no_reply || 0) + '<i>건</i></div><div class="l">회신 대기</div></div>' +
         '<div class="stat"><div class="v">' + (d.avg_days == null ? '–' : d.avg_days) + '<i>일</i></div><div class="l">평균 처리</div></div>' +
         '</div>' +
         '<div class="bars">' + bars + '</div></div>' +
-        '<div class="acard" style="margin-top:9px"><h3>상태별</h3><div class="sub">전체 누적</div>' +
-        '<div class="stats-row">' +
-        '<div class="stat"><div class="v">' + (st.received || 0) + '</div><div class="l">접수</div></div>' +
-        '<div class="stat"><div class="v">' + ((st.reviewing || 0) + (st.working || 0)) + '</div><div class="l">진행 중</div></div>' +
-        '<div class="stat"><div class="v">' + (st.completed || 0) + '</div><div class="l">완료</div></div>' +
-        '<div class="stat"><div class="v">' + (st.rejected || 0) + '</div><div class="l">처리불가</div></div>' +
+        '<div class="acard" style="margin-top:9px"><h3>상태별</h3><div class="sub">전체 / 고유(중복 제외)</div>' +
+        '<div class="statlist">' +
+        '<div class="drow"><span class="dl">접수</span><span class="dv">' + all('received') + '</span><span class="du">고유 ' + u('received') + '</span></div>' +
+        '<div class="drow"><span class="dl">검토중</span><span class="dv">' + all('reviewing') + '</span><span class="du">고유 ' + u('reviewing') + '</span></div>' +
+        '<div class="drow"><span class="dl">처리중</span><span class="dv">' + all('working') + '</span><span class="du">고유 ' + u('working') + '</span></div>' +
+        '<div class="drow"><span class="dl">완료</span><span class="dv">' + all('completed') + '</span><span class="du">고유 ' + u('completed') + '</span></div>' +
+        '<div class="drow"><span class="dl">처리불가</span><span class="dv">' + all('rejected') + '</span><span class="du">고유 ' + u('rejected') + '</span></div>' +
         '</div></div>' +
-        '<div class="soon"><b>카톡 일괄등록 · 표본 통계 — 준비 중</b><p>과거 카톡 민원 표본을 쌓으면 분야별 추이와 반복 민원 통계가 여기에 표시됩니다.</p></div>' +
+        '<div class="soon"><b>카톡 일괄등록 — 준비 중</b><p>카카오톡 대화 내보내기(.txt)를 올리면 민원을 자동으로 뽑아 검토 후 일괄 등록하는 기능입니다.</p></div>' +
         '</div>';
     }).catch(function () {
       wrap.innerHTML = '<div class="adm-stats"><div class="acard"><h3>통계를 불러오지 못했어요</h3></div></div>';

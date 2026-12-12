@@ -17,7 +17,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="칸타빌 민원">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/app.css?v=20261212d">
+<link rel="stylesheet" href="css/app.css?v=20261212e">
 </head>
 <body>
 <div class="app" id="app">
@@ -51,7 +51,7 @@
       <div id="pwa-banner"></div>
 
       <div class="kpi">
-        <div class="cell"><div class="v" id="kpi-total"><span class="skel"></span></div><div class="l">이번 달 접수</div></div>
+        <div class="cell"><div class="v" id="kpi-total"><span class="skel"></span></div><div class="l">전체 접수</div><div class="s" id="kpi-sub">이번 달 –</div></div>
         <div class="cell a"><div class="v" id="kpi-open"><span class="skel"></span></div><div class="l">처리중</div></div>
         <div class="cell g"><div class="v" id="kpi-done"><span class="skel"></span></div><div class="l">완료</div></div>
       </div>
@@ -225,6 +225,7 @@
               <span id="adm-role-pill">관리사무소</span>
             </div>
           </div>
+          <div id="adm-sum" hidden></div>
           <div class="filters">
             <div class="subrow">
               <div id="adm-togs" style="display:flex;gap:5px"></div>
@@ -232,6 +233,7 @@
                 <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
               </button>
             </div>
+            <div class="subrow" id="adm-dups" style="display:flex;gap:5px;align-items:center"></div>
           </div>
           <div class="olist" id="adm-list"></div>
           <p class="empty" id="adm-empty" hidden></p>
@@ -280,14 +282,14 @@
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="js/config.js?v=20261212d" defer></script>
-<script src="js/util.js?v=20261212d" defer></script>
-<script src="js/storage.js?v=20261212d" defer></script>
-<script src="js/api.js?v=20261212d" defer></script>
-<script src="js/image.js?v=20261212d" defer></script>
-<script src="js/ui.js?v=20261212d" defer></script>
-<script src="js/pwa.js?v=20261212d" defer></script>
-<script src="js/admin.js?v=20261212d" defer></script>
-<script src="js/app.js?v=20261212d" defer></script>
+<script src="js/config.js?v=20261212e" defer></script>
+<script src="js/util.js?v=20261212e" defer></script>
+<script src="js/storage.js?v=20261212e" defer></script>
+<script src="js/api.js?v=20261212e" defer></script>
+<script src="js/image.js?v=20261212e" defer></script>
+<script src="js/ui.js?v=20261212e" defer></script>
+<script src="js/pwa.js?v=20261212e" defer></script>
+<script src="js/admin.js?v=20261212e" defer></script>
+<script src="js/app.js?v=20261212e" defer></script>
 </body>
 </html>
