@@ -687,7 +687,7 @@
       '<div class="stats-row">' +
       '<div class="stat"><div class="v">' + d.month + '<i>건</i></div><div class="l">이번 달 접수</div></div>' +
       '<div class="stat"><div class="v">' + (d.no_reply || 0) + '<i>건</i></div><div class="l">회신 대기</div></div>' +
-      '<div class="stat"><div class="v">' + (d.avg_days == null ? '–' : d.avg_days) + '<i>일</i></div><div class="l">평균 처리</div></div>' +
+      '<div class="stat"><div class="v">' + (d.avg_days == null ? '–' : d.avg_days + '<i>일</i>') + '</div><div class="l">평균 처리</div></div>' +
       '</div></div>' +
       '<div class="acard" style="margin-top:9px"><h3>상태별</h3><div class="sub">전체 / 고유(중복 제외)</div>' +
       '<div class="statlist">' +
