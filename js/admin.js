@@ -539,7 +539,7 @@
     '시설·승강기': ['#94A6C8', '#DFE5F0'],
     '청소·조경': ['#8FAE9C', '#DDE8E1'],
     '보안·출입': ['#C79A86', '#EFE0D7'],
-    '기타': ['#CFC8BB', '#EDE9E1']
+    '기타': ['#BCB3A3', '#E9E4DA']
   };
   function tone(c) { return CAT_TONE[c] || ['#8494B8', '#E2E7F1']; }
 
