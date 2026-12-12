@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — ui.js (v: 20261212e) */
+/* 칸소리 민원 창구 — ui.js (v: 20261212f) */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;

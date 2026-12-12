@@ -31,7 +31,7 @@ js/api.js             Supabase REST/RPC 호출, 10초 AbortController 타임아�
 js/image.js           사진 순차 리사이즈(1280px·200KB·EXIF 제거·5초 타임아웃)
 js/ui.js              현황·접수 화면 로직
 js/pwa.js             앱 설치/홈 화면 추가 안내(iOS·Android·인앱브라우저 분기)
-js/admin.js           관리사무소·임원 모드
+js/admin.js           관리사무소·임원 모드 (통계 탭: 월별 누적 막대·카테고리별 가로 막대)
 js/app.js             진입점
 ```
 
@@ -59,3 +59,15 @@ grep -rl '20261212a' index.html sw.js js/*.js | xargs sed -i 's/20261212a/202612
 - `index.html`의 `?v=` 쿼리
 - `sw.js`의 `VERSION`(캐시 이름)
 - `js/config.js`의 `VERSION`
+
+## 통계 탭 데이터 (RPC `admin_stats`)
+
+관리자 통계는 Supabase RPC `admin_stats(p_token)` 한 번으로 내려옵니다(2026-12-12 `by_month` 추가).
+
+- `total`·`month`·`duplicates`·`uniques`·`open_unique`·`completed_unique`·`by_status`·`by_status_unique`·
+  `by_category`·`unique_by_category`·`month_by_category`·`no_reply`·`avg_days` — 누적 요약.
+- `by_month` — 접수일(`submitted_at`, Asia/Seoul) 기준 `YYYY-MM` 오름차순 배열. 첫 민원이 있는 달부터
+  이번 달까지 **빠진 달도 0건으로** 채웁니다. 각 항목은
+  `{ym, label, year, month_no, total, unique, duplicates, by_category, unique_by_category}` 이고
+  `by_category`/`unique_by_category` 는 카테고리 5종을 0으로 채워 내려줍니다.
+- SQL 원본은 작업자 로컬 `scripts/stats_month_migration.sql`(다른 마이그레이션처럼 `scripts/`는 gitignore).

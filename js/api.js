@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — api.js (v: 20261212e)
+/* 칸소리 민원 창구 — api.js (v: 20261212f)
    Supabase REST(anon 키 전용) + 관리자 RPC. 모든 요청에 10초 AbortController 타임아웃. */
 (function () {
   var K = (window.KM = window.KM || {});

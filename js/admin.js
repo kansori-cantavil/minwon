@@ -1,7 +1,9 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261212e)
+/* 칸소리 민원 창구 — admin.js (v: 20261212f)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐).
-   v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터. */
+   v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터.
+   v20261212f: 통계 탭에 월별 누적 막대 그래프(카테고리 5색·범례·월 탭 상세·전체/고유 토글)와
+              카테고리별 가로 막대 그래프 추가. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -528,6 +530,195 @@
     });
   }
 
+  /* ───── 통계 탭: 월별 누적 막대 + 카테고리별 가로 막대 (순수 CSS) ───── */
+  var CHART = { mode: 'all', sel: '' };
+
+  // 카테고리 5종 색 — [진한 톤(고유·막대), 옅은 톤(중복·트랙)] 남색 파스텔 팔레트
+  var CAT_TONE = {
+    '주차·차량': ['#5E729B', '#D5DCEA'],
+    '시설·승강기': ['#94A6C8', '#DFE5F0'],
+    '청소·조경': ['#8FAE9C', '#DDE8E1'],
+    '보안·출입': ['#C79A86', '#EFE0D7'],
+    '기타': ['#CFC8BB', '#EDE9E1']
+  };
+  function tone(c) { return CAT_TONE[c] || ['#8494B8', '#E2E7F1']; }
+
+  function catVal(m, mode, cat) {
+    var src = mode === 'unique' ? m.unique_by_category : m.by_category;
+    var v = src && src[cat];
+    return typeof v === 'number' ? v : (+v || 0);
+  }
+
+  // by_month 정규화 — by_month 가 없는 예전 응답이면 이번 달 한 칸으로 대체
+  function monthsOf(d) {
+    var arr = Array.isArray(d.by_month) ? d.by_month.slice() : [];
+    if (!arr.length) {
+      var ym = String(d.ym || '');
+      if (!ym) return [];
+      arr = [{
+        ym: ym, year: +ym.slice(0, 4), month_no: +ym.slice(5), label: (+ym.slice(5)) + '월',
+        total: d.month || 0, unique: d.month || 0, duplicates: 0,
+        by_category: d.month_by_category || {}, unique_by_category: d.month_by_category || {}
+      }];
+    }
+    return arr.map(function (m) {
+      m.year = m.year || +String(m.ym).slice(0, 4);
+      m.month_no = m.month_no || +String(m.ym).slice(5);
+      return m;
+    });
+  }
+
+  function monthSum(m, mode) {
+    var t = 0;
+    C.CATEGORIES.forEach(function (c) { t += catVal(m, mode, c); });
+    return t;
+  }
+
+  function legendHtml() {
+    return '<div class="mleg">' + C.CATEGORIES.map(function (c) {
+      return '<span class="lg"><i style="background:' + tone(c)[0] + '"></i>' + U.esc(c) + '</span>';
+    }).join('') + '</div>';
+  }
+
+  /* 월별 누적 막대 그래프 */
+  function monthCard(d) {
+    var months = monthsOf(d);
+    if (!months.length) return '';
+    var cats = C.CATEGORIES;
+    var mode = CHART.mode;
+    var peak = 0;
+    months.forEach(function (m) { m._t = monthSum(m, mode); if (m._t > peak) peak = m._t; });
+    if (peak < 1) peak = 1;
+
+    var has = months.some(function (m) { return m.ym === CHART.sel; });
+    if (!has) CHART.sel = months[months.length - 1].ym;
+    var curYear = months[months.length - 1].year;
+
+    var cols = months.map(function (m) {
+      var segs = cats.map(function (c) {
+        var v = catVal(m, mode, c);
+        if (!v) return '';
+        return '<i class="sg" style="height:' + (v / peak * 100).toFixed(2) + '%;background:' + tone(c)[0] + '"></i>';
+      }).join('');
+      var lab = (m.year !== curYear ? String(m.year).slice(2) + '.' : '') + m.month_no + '월';
+      var on = CHART.sel === m.ym;
+      return '<button type="button" class="mb' + (on ? ' on' : '') + '" data-mb="' + U.esc(m.ym) + '"' +
+        ' aria-pressed="' + (on ? 'true' : 'false') + '" aria-label="' + U.esc(lab + ' ' + m._t + '건') + '">' +
+        '<span class="bn' + (m._t ? '' : ' off') + '">' + (m._t || '–') + '</span>' +
+        '<span class="stack">' + segs + '</span>' +
+        '<span class="bx">' + U.esc(lab) + '</span></button>';
+    }).join('');
+
+    var sel = null;
+    months.forEach(function (m) { if (m.ym === CHART.sel) sel = m; });
+    var det = '';
+    if (sel) {
+      var tAll = monthSum(sel, 'all'), tUn = monthSum(sel, 'unique');
+      det = '<div class="mdt"><b>' + U.esc(sel.year + '년 ' + sel.month_no + '월') + '</b>' +
+        '<span>전체 ' + tAll + '건</span><span>고유 ' + tUn + '건</span>' +
+        '<span>중복 ' + Math.max(0, tAll - tUn) + '건</span></div>' +
+        '<div class="mdc">' + cats.map(function (c) {
+          return '<span class="mc"><i style="background:' + tone(c)[0] + '"></i>' + U.esc(c) +
+            '<b>' + catVal(sel, mode, c) + '</b></span>';
+        }).join('') + '</div>';
+    }
+
+    var first = months[0], last = months[months.length - 1];
+    var range = first.year + '년 ' + first.month_no + '월 ~ ' +
+      (first.year !== last.year ? last.year + '년 ' : '') + last.month_no + '월';
+
+    return '<div class="acard" style="margin-top:9px"><div class="ahead"><div>' +
+      '<h3>월별 민원 추이</h3><div class="sub">' + U.esc(range) + ' · 막대를 누르면 월별 상세</div></div>' +
+      '<div class="mtog"><button type="button" class="' + (mode === 'all' ? 'on' : '') + '" data-mmode="all">전체</button>' +
+      '<button type="button" class="' + (mode === 'unique' ? 'on' : '') + '" data-mmode="unique">고유</button></div></div>' +
+      '<div class="mchart">' + cols + '</div>' +
+      legendHtml() +
+      '<div class="mdet">' + (det || '<p class="sub" style="margin:0">막대를 눌러 월별 상세를 확인하세요</p>') + '</div>' +
+      '</div>';
+  }
+
+  /* 카테고리별 가로 막대 그래프 */
+  function catCard(d) {
+    var all = d.by_category || {}, uq = d.unique_by_category || {};
+    var max = 1, tot = 0, dupN = 0;
+    C.CATEGORIES.forEach(function (c) {
+      var n = all[c] || 0, u = uq[c] || 0;
+      tot += n; dupN += Math.max(0, n - u);
+      if (n > max) max = n;
+    });
+    var rows = C.CATEGORIES.map(function (c) {
+      var n = all[c] || 0, u = uq[c] || 0;
+      var dp = Math.max(0, n - u);
+      var pct = tot ? Math.round(n / tot * 100) : 0;
+      var upct = n ? Math.round(u / n * 100) : 0;
+      return '<div class="crow"><div class="crt"><span class="cd" style="background:' + tone(c)[0] + '"></span>' +
+        '<span class="cn">' + U.esc(c) + '</span>' +
+        '<span class="cv"><b>' + n + '</b>건<i>' + pct + '%</i></span></div>' +
+        '<div class="ctrack"><span class="cfill" style="width:' + (n / max * 100).toFixed(1) + '%;background:' + tone(c)[1] + '">' +
+        '<i style="width:' + upct + '%;background:' + tone(c)[0] + '"></i></span></div>' +
+        (dp ? '<div class="cdup">중복 ' + dp + '건 · 고유 ' + u + '건</div>' : '') + '</div>';
+    }).join('');
+    return '<div class="acard" style="margin-top:9px"><h3>카테고리별</h3>' +
+      '<div class="sub">전체 누적 ' + tot + '건 기준 · 비율은 전체 대비</div>' +
+      '<div class="crows">' + rows + '</div>' +
+      (dupN ? '<p class="cnote">옅은 부분이 중복입니다(굵은 부분 = 고유)</p>' : '') + '</div>';
+  }
+
+  function statsHtml(d) {
+    var st = d.by_status || {};
+    var stu = d.by_status_unique || {};
+    var dupN = d.duplicates || 0, uniN = d.uniques == null ? 0 : d.uniques;
+    function u(k) { return stu[k] || 0; }
+    function all(k) { return st[k] || 0; }
+    return '<div class="adm-stats">' +
+      '<div class="acard"><h3>전체 · 중복 · 고유</h3><div class="sub">전체 누적 · 중복 제외 기준</div>' +
+      '<div class="stats-row">' +
+      '<div class="stat"><div class="v">' + fmt(d.total) + '</div><div class="l">전체 접수</div></div>' +
+      '<div class="stat dp"><div class="v">' + fmt(dupN) + '</div><div class="l">중복</div></div>' +
+      '<div class="stat un"><div class="v">' + fmt(uniN) + '</div><div class="l">고유 민원</div></div>' +
+      '</div>' +
+      '<div class="stats-row">' +
+      '<div class="stat"><div class="v">' + fmt(d.open_unique) + '<i>건</i></div><div class="l">처리중(고유)</div></div>' +
+      '<div class="stat"><div class="v">' + fmt(d.completed_unique) + '<i>건</i></div><div class="l">완료(고유)</div></div>' +
+      '</div></div>' +
+      monthCard(d) +
+      catCard(d) +
+      '<div class="acard" style="margin-top:9px"><h3>이번 달 현황</h3><div class="sub">' + U.esc(d.ym) + ' · 누적 ' + d.total + '건</div>' +
+      '<div class="stats-row">' +
+      '<div class="stat"><div class="v">' + d.month + '<i>건</i></div><div class="l">이번 달 접수</div></div>' +
+      '<div class="stat"><div class="v">' + (d.no_reply || 0) + '<i>건</i></div><div class="l">회신 대기</div></div>' +
+      '<div class="stat"><div class="v">' + (d.avg_days == null ? '–' : d.avg_days) + '<i>일</i></div><div class="l">평균 처리</div></div>' +
+      '</div></div>' +
+      '<div class="acard" style="margin-top:9px"><h3>상태별</h3><div class="sub">전체 / 고유(중복 제외)</div>' +
+      '<div class="statlist">' +
+      '<div class="drow"><span class="dl">접수</span><span class="dv">' + all('received') + '</span><span class="du">고유 ' + u('received') + '</span></div>' +
+      '<div class="drow"><span class="dl">검토중</span><span class="dv">' + all('reviewing') + '</span><span class="du">고유 ' + u('reviewing') + '</span></div>' +
+      '<div class="drow"><span class="dl">처리중</span><span class="dv">' + all('working') + '</span><span class="du">고유 ' + u('working') + '</span></div>' +
+      '<div class="drow"><span class="dl">완료</span><span class="dv">' + all('completed') + '</span><span class="du">고유 ' + u('completed') + '</span></div>' +
+      '<div class="drow"><span class="dl">처리불가</span><span class="dv">' + all('rejected') + '</span><span class="du">고유 ' + u('rejected') + '</span></div>' +
+      '</div></div>' +
+      '<div class="soon"><b>카톡 일괄등록 — 준비 중</b><p>카카오톡 대화 내보내기(.txt)를 올리면 민원을 자동으로 뽑아 검토 후 일괄 등록하는 기능입니다.</p></div>' +
+      '</div>';
+  }
+
+  function renderStats(wrap, d) {
+    wrap.innerHTML = statsHtml(d);
+    U.$$('[data-mmode]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () {
+        var m = b.getAttribute('data-mmode');
+        if (m === CHART.mode) return;
+        CHART.mode = m;
+        renderStats(wrap, d);
+      });
+    });
+    U.$$('[data-mb]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () {
+        CHART.sel = b.getAttribute('data-mb');
+        renderStats(wrap, d);
+      });
+    });
+  }
+
   function loadStats() {
     var wrap = el('adm-tab-s');
     if (!wrap) return;
@@ -538,48 +729,8 @@
         wrap.innerHTML = '<div class="adm-stats"><div class="acard"><h3>통계를 불러오지 못했어요</h3></div></div>';
         return;
       }
-      var d = r.data;
-      var byCat = d.month_by_category || {};
-      var keys = Object.keys(byCat).sort(function (a, b) { return byCat[b] - byCat[a]; });
-      var sum = keys.reduce(function (s, k) { return s + byCat[k]; }, 0) || 1;
-      var bars = keys.length ? keys.map(function (k) {
-        var pct = Math.round(byCat[k] / sum * 100);
-        return '<div class="bar"><span class="bl">' + U.esc(k) + '</span><div class="track">' +
-          '<div class="fill" style="width:' + pct + '%"></div></div><span class="p">' + pct + '%</span></div>';
-      }).join('') : '<p class="sub">이번 달 접수된 민원이 없어요.</p>';
-      var st = d.by_status || {};
-      var stu = d.by_status_unique || {};
-      var dupN = d.duplicates || 0, uniN = d.uniques == null ? 0 : d.uniques;
-      function u(k) { return stu[k] || 0; }
-      function all(k) { return st[k] || 0; }
-      wrap.innerHTML = '<div class="adm-stats">' +
-        '<div class="acard"><h3>전체 · 중복 · 고유</h3><div class="sub">전체 누적 · 중복 제외 기준</div>' +
-        '<div class="stats-row">' +
-        '<div class="stat"><div class="v">' + fmt(d.total) + '</div><div class="l">전체 접수</div></div>' +
-        '<div class="stat dp"><div class="v">' + fmt(dupN) + '</div><div class="l">중복</div></div>' +
-        '<div class="stat un"><div class="v">' + fmt(uniN) + '</div><div class="l">고유 민원</div></div>' +
-        '</div>' +
-        '<div class="stats-row">' +
-        '<div class="stat"><div class="v">' + fmt(d.open_unique) + '<i>건</i></div><div class="l">처리중(고유)</div></div>' +
-        '<div class="stat"><div class="v">' + fmt(d.completed_unique) + '<i>건</i></div><div class="l">완료(고유)</div></div>' +
-        '</div></div>' +
-        '<div class="acard" style="margin-top:9px"><h3>이번 달 현황</h3><div class="sub">' + U.esc(d.ym) + ' · 전체 ' + d.total + '건</div>' +
-        '<div class="stats-row">' +
-        '<div class="stat"><div class="v">' + d.month + '<i>건</i></div><div class="l">이번 달 접수</div></div>' +
-        '<div class="stat"><div class="v">' + (d.no_reply || 0) + '<i>건</i></div><div class="l">회신 대기</div></div>' +
-        '<div class="stat"><div class="v">' + (d.avg_days == null ? '–' : d.avg_days) + '<i>일</i></div><div class="l">평균 처리</div></div>' +
-        '</div>' +
-        '<div class="bars">' + bars + '</div></div>' +
-        '<div class="acard" style="margin-top:9px"><h3>상태별</h3><div class="sub">전체 / 고유(중복 제외)</div>' +
-        '<div class="statlist">' +
-        '<div class="drow"><span class="dl">접수</span><span class="dv">' + all('received') + '</span><span class="du">고유 ' + u('received') + '</span></div>' +
-        '<div class="drow"><span class="dl">검토중</span><span class="dv">' + all('reviewing') + '</span><span class="du">고유 ' + u('reviewing') + '</span></div>' +
-        '<div class="drow"><span class="dl">처리중</span><span class="dv">' + all('working') + '</span><span class="du">고유 ' + u('working') + '</span></div>' +
-        '<div class="drow"><span class="dl">완료</span><span class="dv">' + all('completed') + '</span><span class="du">고유 ' + u('completed') + '</span></div>' +
-        '<div class="drow"><span class="dl">처리불가</span><span class="dv">' + all('rejected') + '</span><span class="du">고유 ' + u('rejected') + '</span></div>' +
-        '</div></div>' +
-        '<div class="soon"><b>카톡 일괄등록 — 준비 중</b><p>카카오톡 대화 내보내기(.txt)를 올리면 민원을 자동으로 뽑아 검토 후 일괄 등록하는 기능입니다.</p></div>' +
-        '</div>';
+      ST.stats = r.data;
+      renderStats(wrap, r.data);
     }).catch(function () {
       wrap.innerHTML = '<div class="adm-stats"><div class="acard"><h3>통계를 불러오지 못했어요</h3></div></div>';
     });

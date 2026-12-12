@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — app.css  (v: 20261212e · 남색 파스텔 톤)
+/* 칸소리 민원 창구 — app.css  (v: 20261212f · 남색 파스텔 톤)
    색은 전부 아래 토큰에서 나온다. 크림 배경 + 더스티 네이비 포인트(헤더·버튼·활성 상태).
    포인트 색에는 흰 글자를 얹어 대비 4.8:1 이상을 유지한다. */
 *,*::before,*::after{box-sizing:border-box}
@@ -451,6 +451,49 @@ textarea.inp{height:104px;padding:9px 11px;font-size:16px;font-weight:500;line-h
 .statlist .dl{flex:1;font-size:10px;font-weight:600;color:#55503F}
 .statlist .dv{flex:0 0 34px;text-align:right;font-size:11px;font-weight:700;color:var(--brand-ink);font-variant-numeric:tabular-nums}
 .statlist .du{flex:0 0 46px;text-align:right;font-size:9px;font-weight:600;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* 통계 탭 그래프 — 월별 누적 막대 / 카테고리별 가로 막대 (v20261212f) */
+.ahead{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.ahead>div{min-width:0}
+.mtog{flex:0 0 auto;display:flex;background:#F1EDE5;border-radius:7px;padding:2px}
+.mtog button{height:20px;padding:0 7px;border-radius:5px;font-size:9px;font-weight:700;color:#8C867B;letter-spacing:-.2px}
+.mtog button.on{background:#fff;color:var(--brand-ink);box-shadow:0 1px 2px rgba(60,55,45,.10)}
+.mchart{display:flex;align-items:stretch;gap:3px;margin-top:9px;padding:0 1px;
+        overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+.mchart::-webkit-scrollbar{display:none}
+.mb{flex:1 1 0;min-width:26px;display:flex;flex-direction:column;align-items:center;gap:3px;padding:0}
+.mb .bn{font-size:9.5px;font-weight:700;color:var(--brand-ink);line-height:1.1;font-variant-numeric:tabular-nums;letter-spacing:-.3px}
+.mb .bn.off{color:#BDB6A9}
+.mb .stack{position:relative;display:flex;flex-direction:column-reverse;width:100%;height:94px;
+           border-radius:5px;overflow:hidden;background:#F4F1EB}
+.mb.on .stack{box-shadow:inset 0 0 0 1.5px rgba(94,114,155,.45);background:#EFEBE3}
+.mb .sg{display:block;width:100%;min-height:2px}
+.mb .bx{font-size:8.5px;font-weight:600;color:var(--muted);letter-spacing:-.3px;white-space:nowrap}
+.mb.on .bx{color:var(--brand-ink);font-weight:700}
+.mleg{display:flex;flex-wrap:wrap;gap:4px 9px;margin-top:8px;padding-top:7px;border-top:1px solid var(--line2)}
+.mleg .lg{display:flex;align-items:center;gap:3px;font-size:8.5px;font-weight:600;color:#6B6862;letter-spacing:-.3px}
+.mleg .lg i{display:block;width:7px;height:7px;border-radius:2px;flex:0 0 7px}
+.mdet{margin-top:8px;background:#FAF8F5;border:1px solid var(--line2);border-radius:9px;padding:7px 8px;min-height:60px}
+.mdt{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 6px}
+.mdt b{font-size:10.5px;font-weight:700;color:var(--brand-ink);letter-spacing:-.3px}
+.mdt span{font-size:8.5px;font-weight:600;color:var(--muted)}
+.mdc{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.mc{flex:1 0 30%;min-width:0;display:flex;align-items:center;gap:3px;background:#fff;border:1px solid var(--line);
+    border-radius:6px;padding:3px 5px;font-size:8.5px;font-weight:600;color:#5C574E;white-space:nowrap;overflow:hidden}
+.mc i{display:block;flex:0 0 6px;width:6px;height:6px;border-radius:2px}
+.mc b{margin-left:auto;font-size:9.5px;font-weight:700;color:var(--brand-ink);font-variant-numeric:tabular-nums}
+.crows{margin-top:9px;display:flex;flex-direction:column;gap:7px}
+.crt{display:flex;align-items:center;gap:5px;min-width:0}
+.crt .cd{display:block;flex:0 0 7px;width:7px;height:7px;border-radius:2px}
+.crt .cn{font-size:10px;font-weight:700;color:#55503F;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crt .cv{margin-left:auto;flex:0 0 auto;font-size:9px;font-weight:600;color:var(--muted);white-space:nowrap}
+.crt .cv b{font-size:11px;font-weight:700;color:var(--brand-ink);font-variant-numeric:tabular-nums;margin-right:1px}
+.crt .cv i{font-style:normal;margin-left:4px;font-size:8.5px;color:var(--faint)}
+.ctrack{margin-top:4px;height:8px;border-radius:99px;background:#F2EFE9;overflow:hidden}
+.cfill{display:block;height:100%;border-radius:99px;overflow:hidden}
+.cfill i{display:block;height:100%;border-radius:99px}
+.cdup{margin-top:2px;font-size:8.5px;font-weight:600;color:#8C867B}
+.cnote{margin:7px 0 0;font-size:8.5px;font-weight:600;color:var(--faint)}
 
 /* lightbox */
 .light{position:fixed;inset:0;z-index:95;background:rgba(40,35,30,.92);display:flex;align-items:center;justify-content:center;padding:16px}
