@@ -555,7 +555,7 @@
       (ticket ? '<div class="ticket">' + U.esc(ticket) + '</div>' : '') +
       '<p>' + (ticket ? '민원번호를 저장해 두시면 문의할 때 편해요.<br>' : '') +
       '칸소리 확인 후 관리사무소에 전달되고,<br>처리 상태와 회신은 「현황」에서 바로 볼 수 있어요.' +
-      (withoutPhotos ? '<br><span style="color:#B4745A">사진은 첨부되지 않았습니다.</span>' : '') + '</p>' +
+      (withoutPhotos ? '<br><span style="color:#A37B6B">사진은 첨부되지 않았습니다.</span>' : '') + '</p>' +
       '</div><div class="sheet-acts">' +
       '<button type="button" class="btn-line" data-close="1">닫기</button>' +
       '<button type="button" class="btn-solid" data-act="goto-list">현황 보기</button></div>';

@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>죽동 칸타빌 민원 창구</title>
+<title>죽동칸타빌 민원</title>
 <meta name="description" content="죽동 칸타빌 입주민 민원 접수·처리 현황 창구 (칸소리 × 관리사무소)">
-<meta name="theme-color" content="#586C99">
+<meta name="theme-color" content="#4A5568">
 <meta name="color-scheme" content="light">
 <meta name="format-detection" content="telephone=no">
 <link rel="preconnect" href="https://oyejvhjhnvtsqdyzgduw.supabase.co" crossorigin>
@@ -15,9 +15,14 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="칸타빌 민원">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="stylesheet" href="css/app.css?v=20261212f">
+<meta name="application-name" content="죽동칸타빌 민원">
+<meta name="apple-mobile-web-app-title" content="죽동칸타빌 민원">
+<!-- v20261212g: black-translucent 를 쓰면 iOS 26+ 홈화면 앱에서 상태바 위로 내용이 올라가
+     시스템이 그 위에 흐린 유리를 덮는다(상단 '뿌옇게' 원인). default 로 두면 상태바는
+     불투명하게 페이지 색을 받고 내용은 그 아래에서 시작한다. (iOS는 설치 시점 값을 읽으니
+     홈 화면에 다시 추가해야 반영된다) -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="stylesheet" href="css/app.css?v=20261212g">
 </head>
 <body>
 <div class="app" id="app">
@@ -69,7 +74,7 @@
       <div class="list" id="list"></div>
       <p class="empty" id="list-empty" hidden></p>
       <div class="list-more" id="list-more" hidden><button class="btn-more" id="btn-more">더 보기</button></div>
-      <p class="empty" id="list-foot" style="padding:16px 24px 0;font-size:9.5px;color:#AEA89C">
+      <p class="empty" id="list-foot" style="padding:16px 24px 0;font-size:9.5px;color:#ABA79F">
         동·호수는 게시되지 않고 관리사무소 전달용으로만 쓰입니다
       </p>
     </main>
@@ -138,7 +143,7 @@
               <span class="p1">사진 첨부하기</span>
               <span class="p2" id="photo-hint">자동으로 200KB 이하로 줄여 저장해요 (위치정보 삭제)</span>
             </span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#AAB2C2" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#A9AEBA" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
           </button>
           <div class="thumbs" id="f-thumbs"></div>
         </div>
@@ -282,14 +287,14 @@
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="js/config.js?v=20261212f" defer></script>
-<script src="js/util.js?v=20261212f" defer></script>
-<script src="js/storage.js?v=20261212f" defer></script>
-<script src="js/api.js?v=20261212f" defer></script>
-<script src="js/image.js?v=20261212f" defer></script>
-<script src="js/ui.js?v=20261212f" defer></script>
-<script src="js/pwa.js?v=20261212f" defer></script>
-<script src="js/admin.js?v=20261212f" defer></script>
-<script src="js/app.js?v=20261212f" defer></script>
+<script src="js/config.js?v=20261212g" defer></script>
+<script src="js/util.js?v=20261212g" defer></script>
+<script src="js/storage.js?v=20261212g" defer></script>
+<script src="js/api.js?v=20261212g" defer></script>
+<script src="js/image.js?v=20261212g" defer></script>
+<script src="js/ui.js?v=20261212g" defer></script>
+<script src="js/pwa.js?v=20261212g" defer></script>
+<script src="js/admin.js?v=20261212g" defer></script>
+<script src="js/app.js?v=20261212g" defer></script>
 </body>
 </html>

@@ -535,13 +535,13 @@
 
   // 카테고리 5종 색 — [진한 톤(고유·막대), 옅은 톤(중복·트랙)] 남색 파스텔 팔레트
   var CAT_TONE = {
-    '주차·차량': ['#5E729B', '#D5DCEA'],
-    '시설·승강기': ['#94A6C8', '#DFE5F0'],
-    '청소·조경': ['#8FAE9C', '#DDE8E1'],
-    '보안·출입': ['#C79A86', '#EFE0D7'],
-    '기타': ['#BCB3A3', '#E9E4DA']
+    '주차·차량': ['#55617A', '#D9DDE6'],
+    '시설·승강기': ['#8E99AF', '#E2E6EC'],
+    '청소·조경': ['#82978B', '#E1E7E3'],
+    '보안·출입': ['#BB9F92', '#EDE3DE'],
+    '기타': ['#B5B0A7', '#E8E4DE']
   };
-  function tone(c) { return CAT_TONE[c] || ['#8494B8', '#E2E7F1']; }
+  function tone(c) { return CAT_TONE[c] || ['#7C88A0', '#E5E8EE']; }
 
   function catVal(m, mode, cat) {
     var src = mode === 'unique' ? m.unique_by_category : m.by_category;
