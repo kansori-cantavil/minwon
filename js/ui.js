@@ -1,0 +1,750 @@
+/* 칸소리 민원 창구 — ui.js (v: 20261212a) */
+(function () {
+  var K = (window.KM = window.KM || {});
+  var C = K.config, U = K.util, A = K.api;
+
+  var S = {
+    mode: 'all',
+    category: 'all',
+    status: 'all',
+    sort: 'new',
+    offset: 0,
+    rows: [],
+    loading: false,
+    done: false,
+    form: { cat: '', loc: 'common', photos: [], consent: false, busy: false },
+    views: { list: U.$('#view-list'), form: U.$('#view-form'), admin: U.$('#view-admin') }
+  };
+  K.state = S;
+
+  var VOTE_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round"><path d="M7 21H4.5A1.5 1.5 0 0 1 3 19.5V11a1.5 1.5 0 0 1 1.5-1.5H7"/>' +
+    '<path d="M7 9.5 11 3a2 2 0 0 1 2 2v3.5h4.6a2 2 0 0 1 2 2.4l-1 6A2 2 0 0 1 16.6 21H7z" fill="currentColor" fill-opacity=".12"/></svg>';
+
+  /* ───────────── 시트(모달) ───────────── */
+  function closeSheet() {
+    var root = U.$('#modal-root');
+    root.classList.remove('on');
+    root.innerHTML = '';
+    document.body.classList.remove('lock');
+  }
+
+  function sheet(html, opts) {
+    opts = opts || {};
+    var root = U.$('#modal-root');
+    root.innerHTML = '<div class="sheet-bg" data-close="1"></div><div class="sheet" role="dialog" aria-modal="true">' +
+      html + '</div>';
+    root.classList.add('on');
+    document.body.classList.add('lock');
+    root.onclick = function (e) {
+      var t = e.target;
+      while (t && t !== root) {
+        if (t.getAttribute && (t.getAttribute('data-close') || t.getAttribute('data-act') === 'close')) {
+          closeSheet();
+          if (opts.onClose) opts.onClose();
+          return;
+        }
+        t = t.parentNode;
+      }
+    };
+    return root.querySelector('.sheet');
+  }
+
+  function lightbox(url) {
+    var div = document.createElement('div');
+    div.className = 'light';
+    div.innerHTML = '<img src="' + U.esc(url) + '" alt="첨부 사진">';
+    div.onclick = function () { div.remove(); };
+    document.body.appendChild(div);
+  }
+
+  /* ───────────── 목록 ───────────── */
+  function catChipHtml() {
+    var out = '<button type="button" class="chip' + (S.category === 'all' ? ' on' : '') + '" data-cat="all">전체</button>';
+    C.CATEGORIES.forEach(function (c) {
+      var label = (C.CATEGORY_SHORT && C.CATEGORY_SHORT[c]) || c;
+      out += '<button type="button" class="chip' + (S.category === c ? ' on' : '') + '" data-cat="' +
+        U.esc(c) + '">' + U.esc(label) + '</button>';
+    });
+    return out;
+  }
+
+  function statusTogHtml() {
+    var items = [['all', '전체'], ['received', '접수'], ['open', '처리중'], ['completed', '완료']];
+    return items.map(function (it) {
+      return '<button type="button" class="tog' + (S.status === it[0] ? ' on' : '') + '" data-st="' + it[0] + '">' +
+        it[1] + '</button>';
+    }).join('');
+  }
+
+  function renderFilters() {
+    var chips = U.$('#chips-cat');
+    if (chips) {
+      chips.innerHTML = catChipHtml();
+      U.$$('[data-cat]', chips).forEach(function (b) {
+        b.addEventListener('click', function () {
+          S.category = b.getAttribute('data-cat');
+          renderFilters();
+          loadList(true);
+        });
+      });
+    }
+    var togs = U.$('#togs-status');
+    if (togs) {
+      togs.innerHTML = statusTogHtml();
+      U.$$('[data-st]', togs).forEach(function (b) {
+        b.addEventListener('click', function () {
+          S.status = b.getAttribute('data-st');
+          renderFilters();
+          loadList(true);
+        });
+      });
+    }
+    var sort = U.$('#btn-sort');
+    if (sort) sort.childNodes[0].nodeValue = S.sort === 'votes' ? '공감순' : '최신순';
+  }
+
+  function locLabel(k) {
+    for (var i = 0; i < C.LOCATIONS.length; i++) if (C.LOCATIONS[i].k === k) return C.LOCATIONS[i].v;
+    return '';
+  }
+
+  function cardHtml(r) {
+    var st = C.STATUS[r.status] || { label: r.status || '접수', cls: 'b-new' };
+    var voted = K.voted().indexOf(r.id) !== -1;
+    var photos = Array.isArray(r.photo_urls) ? r.photo_urls : [];
+    var h = '<article class="card" data-id="' + U.esc(r.id) + '">';
+    h += '<div class="c-top"><span class="badge ' + st.cls + '">' + U.esc(st.label) + '</span>';
+    h += '<span class="cat">' + U.esc(r.category || '기타');
+    if (r.location_type && r.location_type !== 'common') h += ' · ' + U.esc(locLabel(r.location_type));
+    h += '</span></div>';
+    h += '<h3 class="c-title">' + U.esc(r.title) + '</h3>';
+    if (r.content) h += '<p class="c-body">' + U.esc(r.content) + '</p>';
+    if (photos.length) {
+      h += '<div class="c-photos">';
+      photos.slice(0, 3).forEach(function (u) {
+        h += '<img src="' + U.esc(u) + '" alt="첨부 사진" loading="lazy" decoding="async" data-img="' + U.esc(u) + '">';
+      });
+      h += '</div>';
+    }
+    if (r.public_reply) {
+      h += '<div class="c-reply"><span class="k">관리소</span><span class="t">' + U.esc(r.public_reply) + '</span></div>';
+    }
+    h += '<div class="c-meta">';
+    h += '<button type="button" class="vote' + (voted ? ' voted' : '') + '" data-vote="' + U.esc(r.id) + '">' +
+      VOTE_SVG + '공감 <b>' + (r.votes_count || 0) + '</b></button>';
+    h += '<span class="dot"></span><span class="mt">' + U.esc(U.mmdd(r.submitted_at)) + ' 접수</span>';
+    if (r.status === 'completed' && r.completed_at) {
+      var d = U.days(r.submitted_at, r.completed_at);
+      if (d > 0) h += '<span class="dot"></span><span class="mt">' + d + '일 소요</span>';
+    }
+    if (r.ticket_no) h += '<span class="num">' + U.esc(r.ticket_no) + '</span>';
+    h += '</div></article>';
+    return h;
+  }
+
+  function skeletons(n) {
+    var out = '';
+    for (var i = 0; i < n; i++) out += '<div class="skel-card"></div>';
+    return out;
+  }
+
+  function renderRows(append, rows) {
+    var list = U.$('#list');
+    if (!list) return;
+    var data = rows || S.rows;
+    var html = data.map(cardHtml).join('');
+    if (append) list.insertAdjacentHTML('beforeend', html);
+    else list.innerHTML = html;
+    var empty = U.$('#list-empty');
+    if (empty) {
+      if (!S.rows.length && !S.loading) {
+        empty.hidden = false;
+        empty.innerHTML = S.mode === 'mine'
+          ? '<b>아직 이 기기에서 접수한 민원이 없어요</b>아래 버튼으로 민원을 접수하면 여기에서 처리 상황을 볼 수 있어요.'
+          : '<b>표시할 민원이 없어요</b>필터를 바꾸거나 새 민원을 접수해 주세요.';
+      } else if (S.rows.length) {
+        empty.hidden = true;
+      } else {
+        empty.hidden = true;
+      }
+    }
+    // lightbox
+    U.$$('img[data-img]', list).forEach(function (img) {
+      img.addEventListener('click', function () { lightbox(img.getAttribute('data-img')); });
+    });
+  }
+
+  // 마지막으로 본 기본 목록(전체·최신순)을 즉시 그려 체감 지연을 없앤다 (공개 데이터만 저장)
+  function renderCached() {
+    if (S.mode !== 'all' || S.category !== 'all' || S.status !== 'all' || S.sort !== 'new') return false;
+    var c = K.store.getJSON('km_last_list', null);
+    if (!c || !c.rows || !c.rows.length) return false;
+    if (Date.now() - (c.t || 0) > 86400000) return false;
+    S.rows = c.rows;
+    S.offset = c.rows.length;
+    S.done = false;
+    S.cached = true;
+    renderRows(false);
+    return true;
+  }
+
+  function saveCache() {
+    if (S.mode !== 'all' || S.category !== 'all' || S.status !== 'all' || S.sort !== 'new') return;
+    K.store.setJSON('km_last_list', { t: Date.now(), rows: S.rows.slice(0, C.PAGE_SIZE) });
+  }
+
+  function loadList(reset) {
+    if (S.loading) return;
+    if (reset) {
+      S.offset = 0; S.rows = []; S.done = false;
+    }
+    if (S.done) return;
+    S.loading = true;
+    var list = U.$('#list');
+    var more = U.$('#list-more');
+    var btn = U.$('#btn-more');
+    if (!reset) {
+      if (btn) { btn.disabled = true; btn.textContent = '불러오는 중…'; }
+    } else if (list) {
+      if (!S.cached) list.innerHTML = skeletons(3);
+      S.cached = false;
+      if (more) more.hidden = true;
+      var empty = U.$('#list-empty');
+      if (empty) empty.hidden = true;
+    }
+
+    var params = { limit: C.PAGE_SIZE, offset: S.offset, sort: S.sort };
+    if (S.category !== 'all') params.category = S.category;
+    if (S.status !== 'all') params.status = S.status;
+    if (S.mode === 'mine') {
+      var ids = K.myIds();
+      if (!ids.length) {
+        S.loading = false; S.rows = []; S.done = true;
+        renderRows(false);
+        if (more) more.hidden = true;
+        return;
+      }
+      params.ids = ids;
+      params.limit = 100;
+    }
+
+    A.listPublic(params).then(function (rows) {
+      S.loading = false;
+      var got = rows || [];
+      S.rows = reset ? got : S.rows.concat(got);
+      S.offset += got.length;
+      S.done = got.length < (params.limit || C.PAGE_SIZE);
+      renderRows(!reset, got);
+      if (more) {
+        more.hidden = S.done || S.rows.length === 0;
+      }
+      if (btn) { btn.disabled = false; btn.textContent = '더 보기'; }
+      if (reset) saveCache();
+    }).catch(function (e) {
+      S.loading = false;
+      if (btn) { btn.disabled = false; btn.textContent = '다시 시도'; }
+      if (reset && list) list.innerHTML = '';
+      var empty = U.$('#list-empty');
+      if (empty && !S.rows.length) {
+        empty.hidden = false;
+        empty.innerHTML = '<b>목록을 불러오지 못했어요</b>' +
+          (e && e.error === 'timeout' ? '네트워크가 느려요. 잠시 후 다시 시도해 주세요.' : '연결을 확인하고 다시 시도해 주세요.');
+      }
+      if (more) more.hidden = false;
+    });
+  }
+
+  function updateKpi() {
+    var since = U.monthStartIso();
+    var t = U.$('#kpi-total'), o = U.$('#kpi-open'), d = U.$('#kpi-done');
+    function put(el, n) {
+      if (!el) return;
+      el.innerHTML = (n == null ? '–' : n) + '<i>건</i>';
+    }
+    A.countPublic({ since: since }).then(function (n) { put(t, n); });
+    A.countPublic({ since: since, status: 'open' }).then(function (n) { put(o, n); });
+    A.countPublic({ since: since, status: 'completed' }).then(function (n) { put(d, n); });
+  }
+
+  /* 공감 */
+  function onVote(id, btn) {
+    if (!btn || btn.disabled) return;
+    if (K.voted().indexOf(id) !== -1) {
+      U.toast('이미 공감했어요');
+      return;
+    }
+    btn.disabled = true;
+    var b = btn.querySelector('b');
+    var n = b ? parseInt(b.textContent, 10) || 0 : 0;
+    if (b) b.textContent = String(n + 1);
+    btn.classList.add('voted');
+    A.vote(id, K.fingerprint()).then(function (r) {
+      if (r.ok || r.status === 409) {
+        K.markVoted(id);
+        updateRow(id, n + 1);
+      } else {
+        if (b) b.textContent = String(n);
+        btn.classList.remove('voted');
+        btn.disabled = false;
+        U.toast('공감을 저장하지 못했어요');
+      }
+    });
+  }
+
+  function updateRow(id, votes) {
+    S.rows.forEach(function (r) { if (r.id === id) r.votes_count = votes; });
+  }
+
+  function bindListEvents() {
+    var list = U.$('#list');
+    if (!list) return;
+    list.addEventListener('click', function (e) {
+      var btn = e.target.closest ? e.target.closest('[data-vote]') : null;
+      if (btn) {
+        onVote(btn.getAttribute('data-vote'), btn);
+      }
+    });
+  }
+
+  /* ───────────── 접수 폼 ───────────── */
+  function showForm() {
+    S.views.list.hidden = true;
+    S.views.form.hidden = false;
+    S.views.admin.hidden = true;
+    U.$('#bottombar').hidden = true;
+    window.scrollTo(0, 0);
+    fillIdHo();
+    if (!history.state || history.state.v !== 'form') {
+      try { history.pushState({ v: 'form' }, ''); } catch (e) {}
+    }
+  }
+
+  function showList(push) {
+    S.views.form.hidden = true;
+    S.views.list.hidden = false;
+    S.views.admin.hidden = true;
+    U.$('#bottombar').hidden = false;
+    window.scrollTo(0, 0);
+    if (push !== false) {
+      try { history.replaceState({ v: 'list' }, '', location.pathname); } catch (e) {}
+    }
+  }
+
+  function fillIdHo() {
+    var v = K.getIdHo();
+    var d = U.$('#f-dong'), h = U.$('#f-ho');
+    if (d && v.dong) d.value = v.dong;
+    if (h && v.ho) h.value = v.ho;
+    var t = U.$('#id-title');
+    if (t) {
+      if (d && h && d.value && h.value) t.textContent = d.value + '동 ' + h.value + '호 · 비공개';
+      else t.textContent = '동·호수를 입력해 주세요';
+    }
+  }
+
+  function updateIdTitle() {
+    var d = U.$('#f-dong'), h = U.$('#f-ho'), t = U.$('#id-title');
+    if (!t) return;
+    if (d && h && d.value && h.value) t.textContent = d.value + '동 ' + h.value + '호 · 비공개';
+    else t.textContent = '동·호수를 입력해 주세요';
+  }
+
+  function renderCats() {
+    var wrap = U.$('#f-cat');
+    if (!wrap) return;
+    wrap.innerHTML = C.CATEGORIES.map(function (c) {
+      return '<button type="button" class="c' + (S.form.cat === c ? ' on' : '') + '" data-fcat="' + U.esc(c) + '">' +
+        U.esc(c) + '</button>';
+    }).join('');
+    U.$$('[data-fcat]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () {
+        S.form.cat = b.getAttribute('data-fcat');
+        renderCats();
+      });
+    });
+  }
+
+  function renderLoc() {
+    var wrap = U.$('#f-loc');
+    if (!wrap) return;
+    U.$$('[data-loc]', wrap).forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-loc') === S.form.loc);
+    });
+  }
+
+  function counter(id, out, max) {
+    var el = U.$(id), o = U.$(out);
+    if (!el || !o) return;
+    function upd() { o.textContent = el.value.length + ' / ' + max + '자'; }
+    el.addEventListener('input', upd);
+    upd();
+  }
+
+  function renderPhotos() {
+    var wrap = U.$('#f-thumbs');
+    if (!wrap) return;
+    wrap.innerHTML = S.form.photos.map(function (p, i) {
+      var label = p.status === 'uploading' ? '저장 중…' : p.status === 'fail' ? '실패 · 탭하여 다시' :
+        p.status === 'done' ? '완료' : '대기';
+      var cls = p.status === 'fail' ? 'fail' : p.status === 'done' ? 'ok' : '';
+      return '<div class="thumb-item" data-ph="' + i + '">' +
+        (p.preview ? '<img src="' + U.esc(p.preview) + '" alt="첨부한 사진 ' + (i + 1) + '">' : '') +
+        '<button type="button" class="rm" data-rm="' + i + '" aria-label="삭제">×</button>' +
+        '<span class="st ' + cls + '">' + label + '</span></div>';
+    }).join('');
+    U.$$('[data-rm]', wrap).forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var i = parseInt(b.getAttribute('data-rm'), 10);
+        var p = S.form.photos[i];
+        if (p && p.preview) { try { URL.revokeObjectURL(p.preview); } catch (x) {} }
+        S.form.photos.splice(i, 1);
+        renderPhotos();
+      });
+    });
+    U.$$('[data-ph]', wrap).forEach(function (d) {
+      d.addEventListener('click', function () {
+        var i = parseInt(d.getAttribute('data-ph'), 10);
+        var p = S.form.photos[i];
+        if (p && p.status === 'fail') retryPhoto(i);
+      });
+    });
+    var hint = U.$('#photo-hint');
+    if (hint) {
+      var n = S.form.photos.length;
+      hint.textContent = n ? (n + '장 선택됨 · 최대 3장') : '자동으로 200KB 이하로 줄여 저장해요 (위치정보 삭제)';
+    }
+  }
+
+  function addFiles(files) {
+    var list = Array.prototype.slice.call(files || []);
+    if (!list.length) return;
+    var room = C.PHOTO_MAX - S.form.photos.length;
+    if (room <= 0) { U.toast('사진은 최대 3장까지 첨부할 수 있어요'); return; }
+    if (list.length > room) {
+      list = list.slice(0, room);
+      U.toast('사진은 최대 3장까지 첨부할 수 있어요');
+    }
+    list.forEach(function (f) {
+      S.form.photos.push({ file: f, status: 'pending', blob: null, preview: '', url: '', error: '' });
+    });
+    renderPhotos();
+    processQueue();
+  }
+
+  var processing = false;
+  function processQueue() {
+    if (processing) return;
+    var idx = -1;
+    for (var i = 0; i < S.form.photos.length; i++) {
+      if (S.form.photos[i].status === 'pending') { idx = i; break; }
+    }
+    if (idx === -1) return;
+    processing = true;
+    var p = S.form.photos[idx];
+    p.status = 'uploading';
+    renderPhotos();
+    var step = U.$('#form-step');
+    if (step) step.textContent = '사진 ' + (idx + 1) + '/' + S.form.photos.length + ' 저장 중';
+    K.image.prepare(p.file).then(function (res) {
+      p.blob = res.blob;
+      p.preview = res.preview;
+      renderPhotos();
+      return A.uploadPhoto(res.blob).then(function (url) {
+        p.url = url;
+        p.status = 'done';
+      });
+    }).then(function () {
+      processing = false;
+      renderPhotos();
+      if (step) step.textContent = '1분이면 끝나요';
+      processQueue();
+    }).catch(function (err) {
+      processing = false;
+      p.status = 'fail';
+      p.error = (err && err.code) || 'fail';
+      renderPhotos();
+      if (step) step.textContent = '1분이면 끝나요';
+      U.toast(err && err.code === 'timeout' ? '사진 처리 시간이 초과됐어요. 탭하여 다시 시도하세요'
+        : '사진을 올리지 못했어요. 탭하여 다시 시도하세요', 3000);
+      processQueue();
+    });
+  }
+
+  function retryPhoto(i) {
+    var p = S.form.photos[i];
+    if (!p) return;
+    p.status = 'pending';
+    p.error = '';
+    renderPhotos();
+    processQueue();
+  }
+
+  /* 비슷한 민원 */
+  var dupTimer = null;
+  function checkDup() {
+    var el = U.$('#f-title');
+    var box = U.$('#dup-box');
+    if (!el || !box) return;
+    var q = el.value.replace(/[,()*%]/g, ' ').trim();
+    if (q.length < 4) { box.innerHTML = ''; return; }
+    clearTimeout(dupTimer);
+    dupTimer = setTimeout(function () {
+      A.listPublic({ q: q, status: 'open', limit: 3, offset: 0 }).then(function (rows) {
+        if (!rows || !rows.length) { box.innerHTML = ''; return; }
+        var html = '<div class="dup"><div class="dh">' +
+          '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>' +
+          '<b>비슷한 진행 중 민원이 있어요</b></div>' +
+          '<p class="ds">새로 접수해도 되고, 같은 불편이면 공감으로 힘을 보태 주세요</p>';
+        rows.forEach(function (r) {
+          html += '<div class="dupitem"><div class="dt"><div class="n">' + U.esc(r.title) + '</div>' +
+            '<div class="m">공감 ' + (r.votes_count || 0) + ' · ' + U.esc(r.category) + ' · ' +
+            U.esc((C.STATUS[r.status] || {}).label || '') + '</div></div>' +
+            '<button type="button" class="plus" data-vote="' + U.esc(r.id) + '">' +
+            '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>나도 +1</button></div>';
+        });
+        html += '</div>';
+        box.innerHTML = html;
+        U.$$('[data-vote]', box).forEach(function (b) {
+          b.addEventListener('click', function () { onVote(b.getAttribute('data-vote'), b); });
+        });
+      }).catch(function () {});
+    }, 650);
+  }
+
+  function successSheet(row, withoutPhotos) {
+    var ticket = row && row.ticket_no ? row.ticket_no : '';
+    var html = '<button class="x" data-close="1" aria-label="닫기">✕</button><div class="done-card">' +
+      '<div class="ic"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></svg></div>' +
+      '<h3>접수됐습니다</h3>' +
+      (ticket ? '<div class="ticket">' + U.esc(ticket) + '</div>' : '') +
+      '<p>' + (ticket ? '민원번호를 저장해 두시면 문의할 때 편해요.<br>' : '') +
+      '칸소리 확인 후 관리사무소에 전달되고,<br>처리 상태와 회신은 「현황」에서 바로 볼 수 있어요.' +
+      (withoutPhotos ? '<br><span style="color:#B4745A">사진은 첨부되지 않았습니다.</span>' : '') + '</p>' +
+      '</div><div class="sheet-acts">' +
+      '<button type="button" class="btn-line" data-close="1">닫기</button>' +
+      '<button type="button" class="btn-solid" data-act="goto-list">현황 보기</button></div>';
+    var el = sheet(html);
+    var go = el.querySelector('[data-act="goto-list"]');
+    if (go) go.addEventListener('click', function () { closeSheet(); showList(); loadList(true); });
+  }
+
+  function validate() {
+    var errs = [];
+    var dong = (U.$('#f-dong').value || '').trim();
+    var ho = (U.$('#f-ho').value || '').trim();
+    var title = (U.$('#f-title').value || '').trim();
+    var body = (U.$('#f-body').value || '').trim();
+
+    U.$('#f-dong').classList.toggle('err', !/^\d{1,3}$/.test(dong));
+    U.$('#f-ho').classList.toggle('err', !/^\d{1,4}$/.test(ho));
+    if (!/^\d{1,3}$/.test(dong)) errs.push('동을 숫자로 입력해 주세요');
+    if (!/^\d{1,4}$/.test(ho)) errs.push('호를 숫자로 입력해 주세요');
+    if (!S.form.cat) errs.push('분야를 선택해 주세요');
+    if (title.length < 2) { U.$('#f-title').classList.add('err'); errs.push('제목을 입력해 주세요'); }
+    else U.$('#f-title').classList.remove('err');
+    if (body.length < 5) { U.$('#f-body').classList.add('err'); errs.push('내용을 5자 이상 적어 주세요'); }
+    else U.$('#f-body').classList.remove('err');
+    if (!S.form.consent) {
+      U.$('#f-consent').classList.add('err');
+      errs.push('개인정보 처리 안내에 동의해 주세요');
+    }
+    return { ok: errs.length === 0, errs: errs, dong: dong, ho: ho, title: title, body: body };
+  }
+
+  function doSubmit(skipPhotos) {
+    var v = validate();
+    if (!v.ok) { U.toast(v.errs[0], 2600); return; }
+    if (S.form.busy) return;
+
+    var photos = S.form.photos.filter(function (p) { return p.status === 'done' && p.url; });
+    var failed = S.form.photos.filter(function (p) { return p.status === 'fail'; });
+    if (!skipPhotos && failed.length) {
+      var el = sheet('<h3>사진을 올리지 못했어요</h3><p class="sub">실패한 사진 ' + failed.length +
+        '장이 있습니다. 사진을 뺀 상태로 접수하거나, 사진을 탭해 다시 시도해 주세요.</p>' +
+        '<div class="sheet-acts"><button type="button" class="btn-line" data-close="1">사진 다시 시도</button>' +
+        '<button type="button" class="btn-solid" data-act="skip">사진 빼고 접수</button></div>');
+      var sk = el.querySelector('[data-act="skip"]');
+      if (sk) sk.addEventListener('click', function () { closeSheet(); doSubmit(true); });
+      return;
+    }
+    if (!skipPhotos && S.form.photos.some(function (p) { return p.status === 'uploading' || p.status === 'pending'; })) {
+      U.toast('사진을 아직 저장하는 중이에요. 잠시만 기다려 주세요', 2600);
+      return;
+    }
+
+    S.form.busy = true;
+    var btn = U.$('#btn-submit');
+    var label = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = '접수 중…';
+
+    var id = U.uuid();
+    var payload = {
+      id: id,
+      category: S.form.cat,
+      location_type: S.form.loc,
+      location_detail: null,
+      title: v.title,
+      content: v.body,
+      photo_urls: photos.map(function (p) { return p.url; }),
+      dong_ho_private: v.dong + '동 ' + v.ho + '호',
+      status: 'received',
+      source: 'web'
+    };
+
+    A.submit(payload).then(function (r) {
+      if (r.ok || r.status === 201) return { ok: true };
+      // 실패 응답이어도 실제로 저장됐을 수 있으니 확인한다
+      return A.getTicket(id).then(function (row) {
+        if (row) return { ok: true };
+        return { ok: false, r: r };
+      });
+    }).then(function (res) {
+      if (!res.ok) {
+        var msg = '접수하지 못했어요';
+        if (res.r && res.r.error === 'timeout') msg = '응답이 느려 접수하지 못했어요. 다시 시도해 주세요';
+        else if (res.r && res.r.status === 401) msg = '접수 권한 오류가 발생했어요';
+        throw new Error(msg);
+      }
+      K.addMyId(id);
+      K.saveIdHo(v.dong, v.ho);
+      return A.ticketWithRetry(id).then(function (row) {
+        var skipped = skipPhotos && S.form.photos.length > 0;
+        resetForm(true);
+        successSheet(row, skipped);
+        if (S.mode === 'mine') S.done = false;
+        loadList(true);
+        updateKpi();
+      });
+    }).catch(function (err) {
+      U.toast((err && err.message) || '접수하지 못했어요', 3000);
+    }).then(function () {
+      S.form.busy = false;
+      btn.disabled = false;
+      btn.innerHTML = label;
+    });
+  }
+
+  function resetForm(keepId) {
+    S.form.cat = '';
+    S.form.loc = 'common';
+    S.form.photos.forEach(function (p) { if (p.preview) { try { URL.revokeObjectURL(p.preview); } catch (e) {} } });
+    S.form.photos = [];
+    S.form.consent = false;
+    U.$('#f-title').value = '';
+    U.$('#f-body').value = '';
+    U.$('#f-body').classList.remove('err');
+    U.$('#f-title').classList.remove('err');
+    U.$('#f-consent').classList.remove('err');
+    U.$('#f-consent-box').classList.remove('on');
+    U.$('#dup-box').innerHTML = '';
+    U.$('#f-title-cnt').textContent = '0 / 40자';
+    U.$('#f-body-cnt').textContent = '0 / 500자';
+    U.$('#form-step').textContent = '1분이면 끝나요';
+    renderCats();
+    renderLoc();
+    renderPhotos();
+    if (!keepId) { U.$('#f-dong').value = ''; U.$('#f-ho').value = ''; }
+    updateIdTitle();
+  }
+
+  function bindForm() {
+    var back = U.$('#btn-form-back');
+    if (back) back.addEventListener('click', function () { showList(); });
+
+    U.$('#f-dong').addEventListener('input', function () { updateIdTitle(); this.classList.remove('err'); });
+    U.$('#f-ho').addEventListener('input', function () { updateIdTitle(); this.classList.remove('err'); });
+
+    U.$$('#f-loc [data-loc]').forEach(function ( b) {
+      b.addEventListener('click', function () {
+        S.form.loc = b.getAttribute('data-loc');
+        renderLoc();
+      });
+    });
+
+    U.$('#f-title').addEventListener('input', function () { this.classList.remove('err'); checkDup(); });
+    U.$('#f-body').addEventListener('input', function () { this.classList.remove('err'); });
+    counter('#f-title', '#f-title-cnt', 40);
+    counter('#f-body', '#f-body-cnt', 500);
+
+    U.$('#btn-photo').addEventListener('click', function () { U.$('#f-file').click(); });
+    U.$('#f-file').addEventListener('change', function () {
+      addFiles(this.files);
+      this.value = '';
+    });
+
+    U.$('#f-consent-box').addEventListener('click', function () {
+      S.form.consent = !S.form.consent;
+      this.classList.toggle('on', S.form.consent);
+      U.$('#f-consent').classList.remove('err');
+    });
+
+    U.$('#btn-submit').addEventListener('click', function () { doSubmit(false); });
+  }
+
+  /* ───────────── 탭/시작 ───────────── */
+  function setTab(tab) {
+    S.mode = tab === 'mine' ? 'mine' : 'all';
+    U.$$('.tabbar .tab').forEach(function (b) {
+      b.classList.toggle('on', b.getAttribute('data-tab') === (S.mode === 'mine' ? 'mine' : 'all'));
+    });
+    var foot = U.$('#list-foot');
+    if (foot) foot.hidden = S.mode === 'mine';
+    loadList(true);
+    if (S.mode === 'all') updateKpi();
+  }
+
+  function init(opts) {
+    opts = opts || {};
+    renderFilters();
+    renderCats();
+    renderLoc();
+    renderPhotos();
+    bindListEvents();
+    bindForm();
+    counter('#f-title', '#f-title-cnt', 40);
+    counter('#f-body', '#f-body-cnt', 500);
+
+    var more = U.$('#btn-more');
+    if (more) more.addEventListener('click', function () { loadList(false); });
+
+    var sort = U.$('#btn-sort');
+    if (sort) sort.addEventListener('click', function () {
+      S.sort = S.sort === 'votes' ? 'new' : 'votes';
+      renderFilters();
+      loadList(true);
+    });
+
+    U.$('#btn-new').addEventListener('click', function () { showForm(); });
+    U.$$('.tabbar .tab').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var t = b.getAttribute('data-tab');
+        if (t === 'form') { showForm(); return; }
+        if (!S.views.list.hidden && ((t === 'mine' && S.mode === 'mine') || (t === 'all' && S.mode === 'all'))) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          return;
+        }
+        showList();
+        setTab(t);
+      });
+    });
+
+    window.addEventListener('popstate', function () {
+      if (S.views.form.hidden === false) showList(false);
+    });
+
+    updateKpi();
+    if (!opts.skipLoad) {
+      renderCached();
+      loadList(true);
+    }
+  }
+
+  K.ui = {
+    init: init, showForm: showForm, showList: showList, loadList: loadList,
+    sheet: sheet, closeSheet: closeSheet, toast: U.toast, lightbox: lightbox,
+    cardHtml: cardHtml, state: S
+  };
+})();

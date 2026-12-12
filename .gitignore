@@ -1,0 +1,4 @@
+.secrets/
+scripts/
+*.log
+.DS_Store

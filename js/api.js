@@ -1,0 +1,186 @@
+/* 칸소리 민원 창구 — api.js (v: 20261212a)
+   Supabase REST(anon 키 전용) + 관리자 RPC. 모든 요청에 10초 AbortController 타임아웃. */
+(function () {
+  var K = (window.KM = window.KM || {});
+  var C = K.config, U = K.util;
+  var VIEW = '/rest/v1/public_complaints';
+  var PUBLIC_FIELDS = 'id,ticket_no,category,location_type,location_detail,title,content,photo_urls,status,' +
+    'public_reply,votes_count,submitted_at,forwarded_at,completed_at';
+
+  function baseHeaders(extra) {
+    var h = {
+      apikey: C.SUPABASE_ANON_KEY,
+      Authorization: 'Bearer ' + C.SUPABASE_ANON_KEY,
+      Accept: 'application/json'
+    };
+    if (extra) for (var k in extra) h[k] = extra[k];
+    return h;
+  }
+
+  function req(path, opts) {
+    opts = opts || {};
+    var ctrl = null;
+    try { ctrl = new AbortController(); } catch (e) {}
+    var timer = setTimeout(function () { if (ctrl) try { ctrl.abort(); } catch (e) {} }, opts.timeout || 10000);
+    var init = { method: opts.method || 'GET', headers: baseHeaders(opts.headers), cache: 'no-store' };
+    if (ctrl) init.signal = ctrl.signal;
+    if (opts.body != null) init.body = opts.body;
+    return fetch(C.SUPABASE_URL + path, init).then(function (res) {
+      return res.text().then(function (text) {
+        var data = null;
+        if (text) { try { data = JSON.parse(text); } catch (e) { data = text; } }
+        return { ok: res.ok, status: res.status, data: data, headers: res.headers };
+      });
+    }).catch(function (err) {
+      return {
+        ok: false, status: 0, data: null, headers: null,
+        error: (err && err.name === 'AbortError') ? 'timeout' : 'network'
+      };
+    }).then(function (r) { clearTimeout(timer); return r; });
+  }
+
+  function qs(params) {
+    var p = [];
+    for (var k in params) {
+      if (params[k] === undefined || params[k] === null || params[k] === '') continue;
+      p.push(encodeURIComponent(k) + '=' + encodeURIComponent(params[k]));
+    }
+    return p.join('&');
+  }
+
+  function filterParams(f) {
+    f = f || {};
+    var p = {};
+    p.select = f.select || PUBLIC_FIELDS;
+    if (f.category && f.category !== 'all') p.category = 'eq.' + f.category;
+    if (f.status && f.status !== 'all') {
+      p.status = f.status === 'open' ? 'in.(received,reviewing,working)' : 'eq.' + f.status;
+    }
+    if (f.since) p.submitted_at = 'gte.' + f.since;
+    if (f.ids && f.ids.length) p.id = 'in.(' + f.ids.join(',') + ')';
+    if (f.q) p.or = '(title.ilike.*' + f.q + '*,content.ilike.*' + f.q + '*)';
+    return p;
+  }
+
+  function listPublic(f) {
+    f = f || {};
+    var p = filterParams(f);
+    p.limit = String(f.limit || C.PAGE_SIZE);
+    p.offset = String(f.offset || 0);
+    p.order = f.sort === 'votes' ? 'votes_count.desc,submitted_at.desc' : 'submitted_at.desc';
+    return req(VIEW + '?' + qs(p)).then(function (r) {
+      if (r.ok && Array.isArray(r.data)) return r.data;
+      if (!r.ok) throw r;
+      return [];
+    });
+  }
+
+  function countPublic(f) {
+    var p = filterParams(f);
+    p.select = 'id';
+    p.limit = '1';
+    return req(VIEW + '?' + qs(p), { headers: { Prefer: 'count=exact' } }).then(function (r) {
+      if (!r.headers) return null;
+      var cr = r.headers.get('content-range') || r.headers.get('Content-Range') || '';
+      var n = parseInt(String(cr).split('/')[1], 10);
+      return isNaN(n) ? null : n;
+    }).catch(function () { return null; });
+  }
+
+  function getTicket(id) {
+    return req(VIEW + '?select=' + encodeURIComponent('ticket_no,status,submitted_at') +
+      '&id=eq.' + encodeURIComponent(id)).then(function (r) {
+      return (r.ok && Array.isArray(r.data) && r.data[0]) ? r.data[0] : null;
+    });
+  }
+
+  function ticketWithRetry(id, tries) {
+    tries = tries || 5;
+    return getTicket(id).then(function (row) {
+      if (row && row.ticket_no) return row;
+      if (tries <= 1) return row;
+      return U.sleep(280).then(function () { return ticketWithRetry(id, tries - 1); });
+    });
+  }
+
+  function submit(payload) {
+    return req('/rest/v1/complaints', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify(payload),
+      timeout: 12000
+    });
+  }
+
+  // 공감: anon 은 complaint_votes SELECT 권한이 없어(지문 비노출) on_conflict 옵션을 쓸 수 없다.
+  // 일반 INSERT 후 중복(409/23505)은 '이미 공감'으로 처리한다.
+  function vote(complaintId, fp) {
+    return req('/rest/v1/complaint_votes', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Prefer: 'return=minimal'
+      },
+      body: JSON.stringify({ complaint_id: complaintId, voter_fingerprint: fp })
+    });
+  }
+
+  function uploadPhoto(blob) {
+    var name = U.uuid() + '.jpg';
+    return req('/storage/v1/object/' + C.BUCKET + '/' + name, {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/jpeg' },
+      body: blob,
+      timeout: 20000
+    }).then(function (r) {
+      if (!r.ok) {
+        var msg = (r.data && (r.data.message || r.data.error)) || ('upload_' + r.status);
+        throw new Error(msg);
+      }
+      return C.SUPABASE_URL + '/storage/v1/object/public/' + C.BUCKET + '/' + name;
+    });
+  }
+
+  function rpc(name, args) {
+    return req('/rest/v1/rpc/' + name, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(args || {}),
+      timeout: 15000
+    });
+  }
+
+  K.api = {
+    req: req,
+    rpc: rpc,
+    listPublic: listPublic,
+    countPublic: countPublic,
+    submit: submit,
+    getTicket: getTicket,
+    ticketWithRetry: ticketWithRetry,
+    vote: vote,
+    uploadPhoto: uploadPhoto,
+    admin: {
+      login: function (role, pw) { return rpc('admin_login', { p_role: role, p_password: pw }); },
+      verify: function (token) { return rpc('admin_verify', { p_token: token }); },
+      list: function (token, o) {
+        o = o || {};
+        return rpc('admin_list_complaints', {
+          p_token: token, p_status: o.status || null, p_category: o.category || null,
+          p_q: o.q || null, p_sort: o.sort || 'new',
+          p_limit: o.limit || 30, p_offset: o.offset || 0
+        });
+      },
+      update: function (token, id, status, reply, memo) {
+        return rpc('admin_update_complaint', {
+          p_token: token, p_id: id, p_status: status || null,
+          p_public_reply: reply, p_office_memo: memo
+        });
+      },
+      stats: function (token) { return rpc('admin_stats', { p_token: token }); },
+      changePw: function (token, cur, next) {
+        return rpc('admin_change_password', { p_token: token, p_current: cur, p_new: next });
+      }
+    }
+  };
+})();
