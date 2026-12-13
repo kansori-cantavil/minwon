@@ -3,3 +3,6 @@ scripts/
 *.log
 .DS_Store
 .shots/
+_*.pdf
+_*.xlsx
+_*.txt
