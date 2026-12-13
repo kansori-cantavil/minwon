@@ -1166,9 +1166,14 @@
         BULK.stats = out.stats || null;
         if (pick) { pick.disabled = false; pick.innerHTML = FILE_BTN; }
         var st = BULK.stats || {};
-        bulkMeta('<b>' + U.esc(file.name) + '</b><br>메시지 ' + (st.messages || 0) + '개 · 민원 언급 ' +
-          (st.candidates || 0) + '건 → 후보 <b>' + (st.items || 0) + '건</b>' +
-          (st.existing ? ' · 기존과 겹쳐 체크 해제 ' + st.existing + '건' : ''));
+        if (!st.messages) {
+          bulkMeta('<b>' + U.esc(file.name) + '</b><br>카카오톡 대화 내보내기(.txt) 형식을 알아보지 못했어요. ' +
+            '카카오톡 방 → 설정 → 대화 내보내기로 다시 저장한 파일을 골라 주세요.');
+        } else {
+          bulkMeta('<b>' + U.esc(file.name) + '</b><br>메시지 ' + (st.messages || 0) + '개 · 민원 언급 ' +
+            (st.candidates || 0) + '건 → 후보 <b>' + (st.items || 0) + '건</b>' +
+            (st.existing ? ' · 기존과 겹쳐 체크 해제 ' + st.existing + '건' : ''));
+        }
         renderBulk();
         if (!BULK.items.length) {
           U.toast('민원으로 볼 만한 대화를 찾지 못했어요', 3000);

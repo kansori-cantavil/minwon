@@ -131,7 +131,7 @@
     return pages;
   }
 
-  var CACHE = { rows: null, scope: '', open: false };
+  var CACHE = { rows: null, scope: '', open: false, zoom: false };
 
   function fit() {
     var root = U.$('#print-root');
@@ -143,8 +143,9 @@
     var pw = page.offsetWidth || 794;
     var ph = page.offsetHeight || 1123;
     var avail = scroll.clientWidth - 20;
-    var s = Math.min(1, avail / pw);
+    var s = CACHE.zoom ? 1 : Math.min(1, avail / pw);
     doc.style.setProperty('--s', s);
+    doc.classList.toggle('zoomed', CACHE.zoom);
     U.$$('.pv-wrap', doc).forEach(function (w) {
       w.style.width = (pw * s) + 'px';
       w.style.height = (ph * s) + 'px';
@@ -197,6 +198,9 @@
     root.classList.add('on');
     document.body.classList.add('lock');
     CACHE.open = true;
+    CACHE.zoom = false;
+    var hint = U.$('#pv-hint');
+    if (hint) hint.textContent = '화면을 누르면 확대';
     U.$('#pv-scroll').scrollTop = 0;
     // 레이아웃이 잡힌 뒤 화면 폭에 맞춰 줄인다
     setTimeout(fit, 30);
@@ -211,6 +215,15 @@
     if (closeBtn) closeBtn.addEventListener('click', close);
     var printBtn = U.$('#pv-print');
     if (printBtn) printBtn.addEventListener('click', print);
+    // 미리보기를 한 번 누르면 실물 크기(100%)로 — 다시 누르면 화면에 맞춤
+    var scroll = U.$('#pv-scroll');
+    if (scroll) scroll.addEventListener('click', function (e) {
+      if (e.target.closest && e.target.closest('button')) return;
+      CACHE.zoom = !CACHE.zoom;
+      var hint = U.$('#pv-hint');
+      if (hint) hint.textContent = CACHE.zoom ? '다시 누르면 화면에 맞춤' : '화면을 누르면 확대';
+      fit();
+    });
     window.addEventListener('afterprint', function () {});
   }
 
