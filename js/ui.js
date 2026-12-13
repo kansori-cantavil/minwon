@@ -1,6 +1,8 @@
-/* 칸소리 민원 창구 — ui.js (v: 20261213a)
+/* 칸소리 민원 창구 — ui.js (v: 20261213c)
    v20261213a: '대화 분석' 상태(카톡 단체방 대화 분석 건) — 상태 칩을 완료 오른쪽에 두고,
-               카톡 건은 의견 라벨 '논의 상세', 날짜 표기 '대화'로 보여 준다. 탭하면 상세 시트. */
+               카톡 건은 의견 라벨 '논의 상세', 날짜 표기 '대화'로 보여 준다. 탭하면 상세 시트.
+   v20261213c: 상단 KPI 네 칸(전체 접수·처리중·완료·대화 분석)을 상태 필터 버튼으로 만든다.
+               칸을 누르면 아래 상태 칸이 함께 선택되고, 아래 칸을 눌러도 칸의 활성 표시가 따라온다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -85,6 +87,16 @@
     }).join('');
   }
 
+  // 상단 KPI 칸의 활성 표시 — 칸이 나타내는 상태와 지금 고른 상태가 같을 때만 켠다.
+  // ('접수'·'검토중'은 위 네 칸 중 같은 칸이 없으므로 네 칸 모두 꺼진다)
+  function renderKpiActive() {
+    U.$$('#kpi [data-kst]').forEach(function (b) {
+      var on = b.getAttribute('data-kst') === S.status;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+
   function renderFilters() {
     var chips = U.$('#chips-cat');
     if (chips) {
@@ -110,6 +122,7 @@
     }
     var sort = U.$('#btn-sort');
     if (sort) sort.childNodes[0].nodeValue = S.sort === 'votes' ? '공감순' : '최신순';
+    renderKpiActive();
   }
 
   function locLabel(k) {
@@ -805,6 +818,18 @@
     bindForm();
     counter('#f-title', '#f-title-cnt', 40);
     counter('#f-body', '#f-body-cnt', 500);
+
+    // 상단 KPI 칸 = 상태 필터 바로가기
+    var kpi = U.$('#kpi');
+    if (kpi) kpi.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-kst]') : null;
+      if (!b) return;
+      var st = b.getAttribute('data-kst');
+      if (S.status === st) return;
+      S.status = st;
+      renderFilters();
+      loadList(true);
+    });
 
     var more = U.$('#btn-more');
     if (more) more.addEventListener('click', function () { loadList(false); });

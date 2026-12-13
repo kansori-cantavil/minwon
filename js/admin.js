@@ -1,10 +1,12 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261213a)
+/* 칸소리 민원 창구 — admin.js (v: 20261213c)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐).
    v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터.
    v20261212f: 통계 탭에 월별 누적 막대 그래프와 카테고리별 가로 막대 추가.
    v20261213a: '대화 분석' 상태 — 카톡 건은 상태 칸·의견 라벨·날짜 표기를 '대화'로 구분하고
-               통계에서 처리중·완료와 섞지 않고 따로 센다. */
+               통계에서 처리중·완료와 섞지 않고 따로 센다.
+   v20261213c: 상단 요약 칸(전체 접수·중복·고유 민원·처리중·완료·대화 분석)을 필터 버튼으로 만든다.
+               칸을 누르면 그 칸의 상태·중복 기준으로 목록이 바뀌고, 아래 칸을 눌러도 요약 칸이 따라 켜진다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -164,10 +166,45 @@
     }
     var sort = el('adm-sort');
     if (sort) sort.childNodes[0].nodeValue = ST.sort === 'votes' ? '공감순' : '최신순';
+    renderSummary();   // 아래 필터를 직접 눌러도 위 요약 칸의 활성 표시가 따라오게
   }
 
   /* ───── 중복 통계 요약 (민원 처리 탭 상단) ───── */
   function fmt(n) { return (n == null ? '–' : n); }
+
+  // 요약 칸 하나 = 필터 상태 하나. 칸을 누르면 상태·중복 두 축을 이 값으로 맞춘다
+  // (칸이 세는 수와 목록 총건수가 같아지도록: 상태별 칸은 중복 제외 기준).
+  var SUM_CELLS = [
+    { k: 'total', cls: '', label: '전체 접수', field: 'total', status: 'all', dup: 'all' },
+    { k: 'dup', cls: 'dp', label: '중복', field: 'duplicates', status: 'all', dup: 'dup' },
+    { k: 'uniq', cls: 'un', label: '고유 민원', field: 'uniques', status: 'all', dup: 'unique' },
+    { k: 'open', cls: 'op', label: '처리중', field: 'open_unique', status: 'working', dup: 'unique' },
+    { k: 'done', cls: 'dn', label: '완료', field: 'completed_unique', status: 'completed', dup: 'unique' },
+    { k: 'talk', cls: 'tk', label: '대화 분석', field: 'analysis_unique', status: C.ANALYSIS_STATUS, dup: 'unique', staffOnly: true }
+  ];
+
+  function sumCell(k) {
+    for (var i = 0; i < SUM_CELLS.length; i++) if (SUM_CELLS[i].k === k) return SUM_CELLS[i];
+    return null;
+  }
+
+  // 칸의 활성 표시 — 아래 칸으로 하나씩 걸러도 그 축의 칸이 따라 켜진다.
+  // ('처리중'·'완료'·'대화 분석'은 상태 축만 보고, '중복'·'고유 민원'은 상태가 전체일 때만)
+  function sumOn(c) {
+    if (c.k === 'dup' || c.k === 'uniq') return ST.status === 'all' && ST.dup === c.dup;
+    if (c.k === 'total') return ST.status === 'all' && ST.dup === 'all';
+    return ST.status === c.status;
+  }
+
+  function applySum(k) {
+    var c = sumCell(k);
+    if (!c) return;
+    if (ST.status === c.status && ST.dup === c.dup) return;
+    ST.status = c.status;
+    ST.dup = c.dup;
+    renderAdmFilters();
+    loadList(true);
+  }
 
   function loadSummary() {
     var box = el('adm-sum');
@@ -184,16 +221,18 @@
     var d = ST.stats;
     if (!box || !d) return;
     var isStaff = ST.role === 'staff';
+    var cells = SUM_CELLS.filter(function (c) { return !c.staffOnly || isStaff; });
+    // '대화 분석' 칸은 임원만 보므로, 관리사무소가 그 상태로 남아 있으면 요약에 켜질 칸이 없다
     box.innerHTML =
       '<div class="asum">' +
-      '<div class="as"><b>' + fmt(d.total) + '</b><span>전체 접수</span></div>' +
-      '<div class="as dp"><b>' + fmt(d.duplicates) + '</b><span>중복</span></div>' +
-      '<div class="as un"><b>' + fmt(d.uniques) + '</b><span>고유 민원</span></div>' +
-      '<div class="as op"><b>' + fmt(d.open_unique) + '</b><span>처리중</span></div>' +
-      '<div class="as dn"><b>' + fmt(d.completed_unique) + '</b><span>완료</span></div>' +
-      (isStaff ? '<div class="as tk"><b>' + fmt(d.analysis_unique) + '</b><span>대화 분석</span></div>' : '') +
+      cells.map(function (c) {
+        var on = sumOn(c);
+        return '<button type="button" class="as ' + c.cls + (on ? ' on' : '') + '" data-asum="' + c.k + '"' +
+          ' aria-pressed="' + (on ? 'true' : 'false') + '">' +
+          '<b>' + fmt(d[c.field]) + '</b><span>' + c.label + '</span></button>';
+      }).join('') +
       '</div>' +
-      '<p class="asum-n">처리중·완료는 <b>중복 제외(고유)</b> 기준' +
+      '<p class="asum-n">칸을 누르면 그 기준으로 목록이 바뀝니다 · 상태별 칸은 <b>중복 제외(고유)</b> 기준' +
       (d.late ? ' · 확인 지연 <b>' + d.late + '건</b>' : '') + '</p>';
     box.hidden = false;
   }
@@ -1027,6 +1066,12 @@
       ST.sort = ST.sort === 'votes' ? 'new' : 'votes';
       renderAdmFilters();
       loadList(true);
+    });
+    // 상단 요약 칸 = 필터 바로가기 (칸은 통계를 불러올 때마다 다시 그리므로 위임으로 받는다)
+    var sum = el('adm-sum');
+    if (sum) sum.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-asum]') : null;
+      if (b) applySum(b.getAttribute('data-asum'));
     });
     renderAdmFilters();
     window.addEventListener('popstate', function () {
