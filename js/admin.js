@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261213d)
+/* 칸소리 민원 창구 — admin.js (v: 20261213e)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐).
    v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터.
@@ -6,7 +6,9 @@
    v20261213a: '대화 분석' 상태 — 카톡 건은 상태 칸·의견 라벨·날짜 표기를 '대화'로 구분하고
                통계에서 처리중·완료와 섞지 않고 따로 센다.
    v20261213c: 상단 요약 칸(전체 접수·중복·고유 민원·처리중·완료·대화 분석)을 필터 버튼으로 만든다.
-               칸을 누르면 그 칸의 상태·중복 기준으로 목록이 바뀌고, 아래 칸을 눌러도 요약 칸이 따라 켜진다. */
+               칸을 누르면 그 칸의 상태·중복 기준으로 목록이 바뀌고, 아래 칸을 눌러도 요약 칸이 따라 켜진다.
+   v20261213e: 요약 '처리중' 칸 = 미완료 전체(open·중복 제외) — 칸의 숫자(open_unique)와
+               목록 총건수가 같아진다. 아래 '처리중' 칸(working)을 직접 누르면 그 칸만 켜진다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -127,9 +129,12 @@
       ['completed', '완료'], ['rejected', '불가']];
     // '대화 분석'은 임원 화면에서만 — 관리사무소는 실제 접수된 민원만 본다
     if (ST.role === 'staff') items.push([C.ANALYSIS_STATUS, '대화 분석']);
+    // 상단 요약 '처리중' 칸(open) = 접수·검토중·처리중 셋을 함께 건 상태 → 옅은 '포함' 표시
     return items.map(function (it) {
-      return '<button type="button" class="tog' + (ST.status === it[0] ? ' on' : '') + '" data-ast="' + it[0] + '">' +
-        it[1] + '</button>';
+      var on = ST.status === it[0];
+      var part = !on && ST.status === 'open' && OPEN_SET.indexOf(it[0]) !== -1;
+      return '<button type="button" class="tog' + (on ? ' on' : '') + (part ? ' part' : '') +
+        '" data-ast="' + it[0] + '">' + it[1] + '</button>';
     }).join('');
   }
 
@@ -174,11 +179,13 @@
 
   // 요약 칸 하나 = 필터 상태 하나. 칸을 누르면 상태·중복 두 축을 이 값으로 맞춘다
   // (칸이 세는 수와 목록 총건수가 같아지도록: 상태별 칸은 중복 제외 기준).
+  // '처리중' 칸의 상태 'open' 은 접수·검토중·처리중을 합한 미완료 전체다(admin_list_complaints 가 처리).
+  var OPEN_SET = ['received', 'reviewing', 'working'];
   var SUM_CELLS = [
     { k: 'total', cls: '', label: '전체 접수', field: 'total', status: 'all', dup: 'all' },
     { k: 'dup', cls: 'dp', label: '중복', field: 'duplicates', status: 'all', dup: 'dup' },
     { k: 'uniq', cls: 'un', label: '고유 민원', field: 'uniques', status: 'all', dup: 'unique' },
-    { k: 'open', cls: 'op', label: '처리중', field: 'open_unique', status: 'working', dup: 'unique' },
+    { k: 'open', cls: 'op', label: '처리중', field: 'open_unique', status: 'open', dup: 'unique' },
     { k: 'done', cls: 'dn', label: '완료', field: 'completed_unique', status: 'completed', dup: 'unique' },
     { k: 'talk', cls: 'tk', label: '대화 분석', field: 'analysis_unique', status: C.ANALYSIS_STATUS, dup: 'unique', staffOnly: true }
   ];

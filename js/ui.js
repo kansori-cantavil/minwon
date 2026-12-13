@@ -1,9 +1,12 @@
-/* 칸소리 민원 창구 — ui.js (v: 20261213d)
+/* 칸소리 민원 창구 — ui.js (v: 20261213e)
    v20261213a: '대화 분석' 상태(카톡 단체방 대화 분석 건) — 상태 칩을 완료 오른쪽에 두고,
                카톡 건은 의견 라벨 '논의 상세', 날짜 표기 '대화'로 보여 준다. 탭하면 상세 시트.
    v20261213c: 상단 KPI 네 칸(전체 접수·처리중·완료·대화 분석)을 상태 필터 버튼으로 만든다.
                칸을 누르면 아래 상태 칸이 함께 선택되고, 아래 칸을 눌러도 칸의 활성 표시가 따라온다.
-   v20261213d: 버튼으로 바꾸며 늘어난 카드 높이를 보정해 390 폭 레이아웃을 그대로 둔다. */
+   v20261213d: 버튼으로 바꾸며 늘어난 카드 높이를 보정해 390 폭 레이아웃을 그대로 둔다.
+   v20261213e: 상단 '처리중' 칸(data-kst="open")은 접수·검토중·처리중을 함께 걸러 준다 →
+               칸의 숫자(open)와 목록 건수가 같아진다. 그 셋은 상태 칸에 옅은 '포함' 표시(part)로,
+               아래 '처리중' 칸(working)을 직접 누르면 그 칸만 켜지고 상단 칸은 꺼진다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -21,6 +24,9 @@
     views: { list: U.$('#view-list'), form: U.$('#view-form'), admin: U.$('#view-admin') }
   };
   K.state = S;
+
+  // 상단 '처리중' 칸(open)이 함께 거르는 상태 — 접수·검토중·처리중
+  var OPEN_SET = ['received', 'reviewing', 'working'];
 
   var VOTE_SVG = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
     'stroke-linecap="round" stroke-linejoin="round"><path d="M7 21H4.5A1.5 1.5 0 0 1 3 19.5V11a1.5 1.5 0 0 1 1.5-1.5H7"/>' +
@@ -82,9 +88,13 @@
   function statusTogHtml() {
     var items = [['all', '전체'], ['received', '접수'], ['reviewing', '검토중'], ['working', '처리중'],
       ['completed', '완료'], [C.ANALYSIS_STATUS, '대화 분석']];
+    // 상단 '처리중' 칸(open) = 접수·검토중·처리중 셋을 함께 건 상태.
+    // 그 셋은 옅은 '포함' 표시(part)로 두고, 칸 하나를 직접 고르면 그 칸만 진하게 켠다.
     return items.map(function (it) {
-      return '<button type="button" class="tog' + (S.status === it[0] ? ' on' : '') + '" data-st="' + it[0] + '">' +
-        it[1] + '</button>';
+      var on = S.status === it[0];
+      var part = !on && S.status === 'open' && OPEN_SET.indexOf(it[0]) !== -1;
+      return '<button type="button" class="tog' + (on ? ' on' : '') + (part ? ' part' : '') +
+        '" data-st="' + it[0] + '">' + it[1] + '</button>';
     }).join('');
   }
 

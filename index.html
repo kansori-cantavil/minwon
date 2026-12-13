@@ -24,9 +24,10 @@
      v20261212h: B안 클래식 딥 네이비(#2C4975) — theme-color·매니페스트·아이콘 색을 함께 맞췄다.
      v20261213b: '대화 분석' 상태·안건접수 반영(상단 KPI에 대화 분석 칸 추가).
      v20261213c: 상단 KPI 네 칸이 상태 필터 버튼이 된다(누르면 아래 칸이 함께 선택).
-     v20261213d: 카드 높이 보정만. -->
+     v20261213d: 카드 높이 보정만.
+     v20261213e: 상단 '처리중' 칸 = 미완료 전체(접수+검토중+처리중) — 칸의 숫자와 목록 건수가 같아진다. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/app.css?v=20261213d">
+<link rel="stylesheet" href="css/app.css?v=20261213e">
 </head>
 <body>
 <div class="app" id="app">
@@ -64,7 +65,7 @@
       <div class="kpi" id="kpi" role="group" aria-label="민원 현황 요약 — 누르면 아래 목록이 그 상태로 걸러집니다">
         <button type="button" class="cell" id="kpi-cell-total" data-kst="all" aria-pressed="false">
           <span class="v" id="kpi-total"><span class="skel"></span></span><span class="l">전체 접수</span><span class="s" id="kpi-sub">이번 달 –</span></button>
-        <button type="button" class="cell a" id="kpi-cell-open" data-kst="working" aria-pressed="false">
+        <button type="button" class="cell a" id="kpi-cell-open" data-kst="open" aria-pressed="false">
           <span class="v" id="kpi-open"><span class="skel"></span></span><span class="l">처리중</span></button>
         <button type="button" class="cell g" id="kpi-cell-done" data-kst="completed" aria-pressed="false">
           <span class="v" id="kpi-done"><span class="skel"></span></span><span class="l">완료</span></button>
@@ -301,14 +302,14 @@
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="js/config.js?v=20261213d" defer></script>
-<script src="js/util.js?v=20261213d" defer></script>
-<script src="js/storage.js?v=20261213d" defer></script>
-<script src="js/api.js?v=20261213d" defer></script>
-<script src="js/image.js?v=20261213d" defer></script>
-<script src="js/ui.js?v=20261213d" defer></script>
-<script src="js/pwa.js?v=20261213d" defer></script>
-<script src="js/admin.js?v=20261213d" defer></script>
-<script src="js/app.js?v=20261213d" defer></script>
+<script src="js/config.js?v=20261213e" defer></script>
+<script src="js/util.js?v=20261213e" defer></script>
+<script src="js/storage.js?v=20261213e" defer></script>
+<script src="js/api.js?v=20261213e" defer></script>
+<script src="js/image.js?v=20261213e" defer></script>
+<script src="js/ui.js?v=20261213e" defer></script>
+<script src="js/pwa.js?v=20261213e" defer></script>
+<script src="js/admin.js?v=20261213e" defer></script>
+<script src="js/app.js?v=20261213e" defer></script>
 </body>
 </html>
