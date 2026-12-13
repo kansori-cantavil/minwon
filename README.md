@@ -46,6 +46,18 @@ js/app.js             진입점
 - 입주민 화면은 `public_complaints` 뷰만 읽습니다(동·호수·내부 메모 미노출). 원본 테이블은 anon 권한이 없습니다.
 - 사진은 canvas 재인코딩으로 EXIF(촬영 위치 포함)를 제거한 뒤 업로드합니다.
 
+## 상태 모델 — '대화 분석'과 안건접수 (v20261213b)
+
+- `status` 값: `received`(접수)·`reviewing`(검토중)·`working`(처리중)·`completed`(완료)·`rejected`(처리불가)·`대화 분석`.
+  DB에 CHECK 제약(`complaints_status_chk`)이 있고, `대화 분석`은 `source = 'kakao'` 건에만 허용됩니다(`complaints_analysis_source_chk`).
+- 카톡 단체방 대화 분석으로 등록된 49건은 `대화 분석` 상태입니다. 입주민 접수 폼(anon)은 RLS가 `status = 'received'`·`source = 'web'`만 허용하므로 이 상태를 만들 수 없습니다.
+- 입주민 화면: `전체`에서는 `대화 분석`을 빼고, 상태 칩 `완료` 오른쪽의 `대화 분석`을 고를 때만 보입니다. 카톡 건은 배지 `대화 분석`·의견 라벨 `논의 상세`·날짜 `대화`로 표기합니다.
+- 임원(`staff`) 관리 모드: 카톡 건을 눌러 `안건접수`(RPC `admin_promote_agenda`)하면 `status = 'received'`,
+  `agenda_at = now()`, `author_label`·`dong_ho_private = '칸소리'`, `public_reply`는 비칸,
+  기존 카톡 논의는 `office_memo`와 `complaint_logs`에 보존됩니다. 목록 정렬은 `coalesce(agenda_at, submitted_at)` 기준입니다.
+- 관리사무소(`office`) 관리 모드: `대화 분석` 건을 목록·통계에서 모두 제외합니다(RPC가 역할별로 처리).
+- 진행 중(완료·대화 분석 제외) 건이 마지막 변경에서 3일을 넘기면 목록 제목 앞에 빨간 `!`가 붙습니다(`admin_list_complaints`의 `late`).
+
 ## 배포·버전 올리기
 
 GitHub Pages(`main` 브랜치 루트)로 배포됩니다. 파일을 고친 뒤 아래 세 곳의 버전 문자열을 함께 올리면
@@ -64,8 +76,8 @@ grep -rl '20261212a' index.html sw.js js/*.js | xargs sed -i 's/20261212a/202612
 
 관리자 통계는 Supabase RPC `admin_stats(p_token)` 한 번으로 내려옵니다(2026-12-12 `by_month` 추가).
 
-- `total`·`month`·`duplicates`·`uniques`·`open_unique`·`completed_unique`·`by_status`·`by_status_unique`·
-  `by_category`·`unique_by_category`·`month_by_category`·`no_reply`·`avg_days` — 누적 요약.
+- `total`·`month`·`duplicates`·`uniques`·`open_unique`·`completed_unique`·`analysis`·`analysis_unique`·`late`·`by_status`·`by_status_unique`·
+  `by_category`·`unique_by_category`·`month_by_category`·`no_reply`·`avg_days` — 누적 요약(`office` 역할이면 `analysis`를 뺐고 셈).
 - `by_month` — 접수일(`submitted_at`, Asia/Seoul) 기준 `YYYY-MM` 오름차순 배열. 첫 민원이 있는 달부터
   이번 달까지 **빠진 달도 0건으로** 채웁니다. 각 항목은
   `{ym, label, year, month_no, total, unique, duplicates, by_category, unique_by_category}` 이고
