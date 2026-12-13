@@ -23,9 +23,10 @@
      홈 화면에 다시 추가해야 반영된다)
      v20261212h: B안 클래식 딥 네이비(#2C4975) — theme-color·매니페스트·아이콘 색을 함께 맞췄다.
      v20261213b: '대화 분석' 상태·안건접수 반영(상단 KPI에 대화 분석 칸 추가).
-     v20261213c: 상단 KPI 네 칸이 상태 필터 버튼이 된다(누르면 아래 칸이 함께 선택). -->
+     v20261213c: 상단 KPI 네 칸이 상태 필터 버튼이 된다(누르면 아래 칸이 함께 선택).
+     v20261213d: 카드 높이 보정만. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/app.css?v=20261213c">
+<link rel="stylesheet" href="css/app.css?v=20261213d">
 </head>
 <body>
 <div class="app" id="app">
@@ -58,7 +59,7 @@
 
       <div id="pwa-banner"></div>
 
-      <!-- v20261213c: KPI 네 칸은 상태 필터 버튼이다. 누르면 아래 상태 칸이 함께 선택되고,
+      <!-- v20261213d: KPI 네 칸은 상태 필터 버튼이다. 누르면 아래 상태 칸이 함께 선택되고,
            아래 칸을 눌러도 지금 보고 있는 상태의 칸에 표시가 켜진다. → js/ui.js renderKpiActive -->
       <div class="kpi" id="kpi" role="group" aria-label="민원 현황 요약 — 누르면 아래 목록이 그 상태로 걸러집니다">
         <button type="button" class="cell" id="kpi-cell-total" data-kst="all" aria-pressed="false">
@@ -300,14 +301,14 @@
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="js/config.js?v=20261213c" defer></script>
-<script src="js/util.js?v=20261213c" defer></script>
-<script src="js/storage.js?v=20261213c" defer></script>
-<script src="js/api.js?v=20261213c" defer></script>
-<script src="js/image.js?v=20261213c" defer></script>
-<script src="js/ui.js?v=20261213c" defer></script>
-<script src="js/pwa.js?v=20261213c" defer></script>
-<script src="js/admin.js?v=20261213c" defer></script>
-<script src="js/app.js?v=20261213c" defer></script>
+<script src="js/config.js?v=20261213d" defer></script>
+<script src="js/util.js?v=20261213d" defer></script>
+<script src="js/storage.js?v=20261213d" defer></script>
+<script src="js/api.js?v=20261213d" defer></script>
+<script src="js/image.js?v=20261213d" defer></script>
+<script src="js/ui.js?v=20261213d" defer></script>
+<script src="js/pwa.js?v=20261213d" defer></script>
+<script src="js/admin.js?v=20261213d" defer></script>
+<script src="js/app.js?v=20261213d" defer></script>
 </body>
 </html>
