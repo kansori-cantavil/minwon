@@ -1,22 +1,25 @@
-/* 칸소리 민원 창구 — service worker (v: 20261213g)
+/* 칸소리 민원 창구 — service worker (v: 20261213h)
    정적 자산만 캐시한다. HTML(문서)은 네트워크 우선 → 캐시 버스팅(?v=)과 충돌하지 않는다.
    Supabase API 등 외부 요청은 절대 캐시하지 않는다. */
-var VERSION = '20261213g';
+var VERSION = '20261213h';
 var CACHE = 'km-' + VERSION;
 var CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/app.css?v=20261213g',
-  './js/config.js?v=20261213g',
-  './js/util.js?v=20261213g',
-  './js/storage.js?v=20261213g',
-  './js/api.js?v=20261213g',
-  './js/image.js?v=20261213g',
-  './js/ui.js?v=20261213g',
-  './js/pwa.js?v=20261213g',
-  './js/admin.js?v=20261213g',
-  './js/app.js?v=20261213g',
+  './css/app.css?v=20261213h',
+  './js/config.js?v=20261213h',
+  './js/util.js?v=20261213h',
+  './js/storage.js?v=20261213h',
+  './js/api.js?v=20261213h',
+  './js/image.js?v=20261213h',
+  './js/ui.js?v=20261213h',
+  './js/pwa.js?v=20261213h',
+  './js/admin.js?v=20261213h',
+  './js/kakao.js?v=20261213h',
+  './js/xlsx.js?v=20261213h',
+  './js/pdf.js?v=20261213h',
+  './js/app.js?v=20261213h',
   './icons/icon-192.png',
   './icons/apple-touch-icon-180.png',
   './icons/favicon.svg',

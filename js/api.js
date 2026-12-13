@@ -214,6 +214,18 @@
         });
       },
       stats: function (token) { return rpc('admin_stats', { p_token: token }); },
+      // 카톡 일괄등록 — staff 전용 RPC ('대화 분석'·source='kakao'·is_public=true 강제)
+      bulkImport: function (token, items) {
+        return rpc('admin_bulk_import_kakao', { p_token: token, p_items: items || [] });
+      },
+      // 현황 다운로드 — 동·호수 제외, office 는 '대화 분석' 제외
+      exportList: function (token, o) {
+        o = o || {};
+        return rpc('admin_export_complaints', {
+          p_token: token, p_status: o.status || null, p_category: o.category || null,
+          p_dup: o.dup || null, p_limit: o.limit || 2000
+        });
+      },
       changePw: function (token, cur, next) {
         return rpc('admin_change_password', { p_token: token, p_current: cur, p_new: next });
       }

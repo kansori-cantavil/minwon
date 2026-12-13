@@ -29,9 +29,11 @@
      v20261213f: 상단 KPI·관리 요약 칸에 gap 을 두고 구분선을 gap 가운데로 옮겨 선택 음영이 겹치지 않게,
                  네 칸 숫자·제목을 상단 기준으로 맞춰 같은 가로줄에 놓이게 정돈.
      v20261213g: 카톡 등록(일괄등록) 기능·안내는 임원 전용 — 관리사무소 모드에서는 통계 하단 안내와
-                 '일괄등록' 탭이 보이지 않는다. -->
+                 '일괄등록' 탭이 보이지 않는다.
+     v20261213h: 임원 '일괄등록' 탭 실제 동작(카톡 .txt 파싱·미리보기·일괄 저장), 통계 탭 현황 다운로드
+                 (엑셀·11월 양식 PDF 미리보기·인쇄), 입주민 빈 목록 '대화 분석' 안내. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/app.css?v=20261213g">
+<link rel="stylesheet" href="css/app.css?v=20261213h">
 </head>
 <body>
 <div class="app" id="app">
@@ -245,6 +247,7 @@
               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg>
               <span id="adm-role-pill">관리사무소</span>
             </div>
+            <button type="button" class="dlq" id="adm-dl-quick">다운로드</button>
           </div>
           <div id="adm-sum" hidden></div>
           <div class="filters">
@@ -267,9 +270,32 @@
         <div id="adm-tab-s" hidden></div>
 
         <div id="adm-tab-b" hidden>
-          <div class="soon">
-            <b>카톡 민원 일괄 등록 — 준비 중</b>
-            <p>카카오톡 대화 내보내기(.txt)를 올리면 민원을 자동으로 뽑아 검토 후 일괄 등록하는 기능입니다.<br>입주민 인증·과거 표본 적재와 함께 다음 단계에서 열립니다.</p>
+          <div class="bulk">
+            <div class="bkcard">
+              <div class="bkh"><b>카톡 대화 일괄등록</b><span>칸소리 임원 전용</span></div>
+              <p class="bks">카카오톡 방 → 설정 → 대화 내보내기로 저장한 <b>.txt</b> 파일을 고르면 <b>이 기기 안에서만</b> 읽어 민원 후보를 뽑습니다. 등록을 누른 항목만 서버에 저장됩니다.</p>
+              <input type="file" id="bulk-file" accept=".txt,text/plain" hidden>
+              <button type="button" class="bkpick" id="bulk-file-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3.2c0 .5.4.8.9.8h14.2c.5 0 .9-.3.9-.8V16"/></svg>
+                .txt 파일 선택
+              </button>
+              <div class="bkmeta" id="bulk-meta" hidden></div>
+            </div>
+
+            <div class="bkres" id="bulk-res" hidden>
+              <div class="bkcount">
+                <span id="bulk-count"></span>
+                <button type="button" class="bkdup-toggle" id="bulk-dup-toggle" hidden>기존 등록 숨기기</button>
+              </div>
+              <div class="bklist" id="bulk-list"></div>
+            </div>
+
+            <p class="bknote">닉네임·동·호수는 읽는 즉시 지웁니다. 등록된 건은 <b>대화 분석</b> 상태로 입주민 현황에 올라가니, 제목·본문을 다듬은 뒤 등록해 주세요.</p>
+          </div>
+
+          <div class="bkbar" id="bulk-bar" hidden>
+            <label class="bkall"><input type="checkbox" id="bulk-all"><span>전체 선택</span></label>
+            <button type="button" class="bkgo" id="bulk-go">선택 항목 일괄 등록</button>
           </div>
         </div>
 
@@ -306,14 +332,30 @@
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="js/config.js?v=20261213g" defer></script>
-<script src="js/util.js?v=20261213g" defer></script>
-<script src="js/storage.js?v=20261213g" defer></script>
-<script src="js/api.js?v=20261213g" defer></script>
-<script src="js/image.js?v=20261213g" defer></script>
-<script src="js/ui.js?v=20261213g" defer></script>
-<script src="js/pwa.js?v=20261213g" defer></script>
-<script src="js/admin.js?v=20261213g" defer></script>
-<script src="js/app.js?v=20261213g" defer></script>
+<!-- PDF 미리보기 · 인쇄 (11월 양식) — 인쇄할 때는 이 레이어만 인쇄된다 -->
+<div id="print-root" aria-hidden="true">
+  <div class="pv-bar">
+    <div class="pv-t"><b>민원 현황 PDF</b><span id="pv-scope"></span></div>
+    <div class="pv-act">
+      <button type="button" id="pv-close">닫기</button>
+      <button type="button" id="pv-print">인쇄 / PDF 저장</button>
+    </div>
+  </div>
+  <p class="pv-note" id="pv-note" hidden>홈 화면 앱에서 인쇄 창이 뜨지 않으면 사파리에서 같은 주소를 열어 인쇄해 주세요.</p>
+  <div class="pv-scroll" id="pv-scroll"><div class="pv-doc" id="pv-doc"></div></div>
+</div>
+
+<script src="js/config.js?v=20261213h" defer></script>
+<script src="js/util.js?v=20261213h" defer></script>
+<script src="js/storage.js?v=20261213h" defer></script>
+<script src="js/api.js?v=20261213h" defer></script>
+<script src="js/image.js?v=20261213h" defer></script>
+<script src="js/ui.js?v=20261213h" defer></script>
+<script src="js/pwa.js?v=20261213h" defer></script>
+<script src="js/admin.js?v=20261213h" defer></script>
+<script src="js/kakao.js?v=20261213h" defer></script>
+<script src="js/xlsx.js?v=20261213h" defer></script>
+<script src="js/pdf.js?v=20261213h" defer></script>
+<script src="js/app.js?v=20261213h" defer></script>
 </body>
 </html>

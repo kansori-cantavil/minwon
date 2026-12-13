@@ -10,7 +10,9 @@
    v20261213e: 요약 '처리중' 칸 = 미완료 전체(open·중복 제외) — 칸의 숫자(open_unique)와
                목록 총건수가 같아진다. 아래 '처리중' 칸(working)을 직접 누르면 그 칸만 켜진다.
    v20261213g: 카톡 등록(일괄등록) 기능·안내는 임원(staff) 전용 — 관리사무소(office) 화면에서는
-               통계 하단 안내 카드도, '일괄등록' 탭·그 내용도 렌더링하지 않는다. */
+               통계 하단 안내 카드도, '일괄등록' 탭·그 내용도 렌더링하지 않는다.
+   v20261213h: (임원) 일괄등록 탭 — 카톡 .txt를 이 기기에서 파싱해 미리보기·수정 후 일괄 저장.
+               (통계) 현황 다운로드 — 현재 조회 기준으로 엑셀(.xlsx)·11월 양식 PDF(미리보기·인쇄). */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -103,7 +105,7 @@
     el('adm-panel').hidden = false;
     el('btn-adm-pw').hidden = false;
     el('adm-title').textContent = ST.role === 'staff' ? '칸소리 임원 모드' : '관리사무소 모드';
-    el('adm-sub').textContent = ST.role === 'staff' ? '민원 처리 · 통계 · 일괄등록(준비 중)' : '민원 상태 변경과 회신 작성';
+    el('adm-sub').textContent = ST.role === 'staff' ? '민원 처리 · 통계 · 카톡 일괄등록' : '민원 상태 변경과 회신 작성';
     el('adm-role-pill').textContent = C.ROLES[ST.role] || '관리자';
     el('adm-tab-b-btn').hidden = ST.role !== 'staff';
     // 카톡 등록(일괄등록)은 임원 전용 — 관리사무소는 탭 내용도 화면에 두지 않는다
@@ -848,7 +850,8 @@
     function u(k) { return stu[k] || 0; }
     function all(k) { return st[k] || 0; }
     return '<div class="adm-stats">' +
-      '<div class="acard"><h3>전체 · 중복 · 고유</h3><div class="sub">전체 누적 · 중복 제외 기준</div>' +
+      downloadCard() +
+      '<div class="acard" style="margin-top:9px"><h3>전체 · 중복 · 고유</h3><div class="sub">전체 누적 · 중복 제외 기준</div>' +
       '<div class="stats-row">' +
       '<div class="stat"><div class="v">' + fmt(d.total) + '</div><div class="l">전체 접수</div></div>' +
       '<div class="stat dp"><div class="v">' + fmt(dupN) + '</div><div class="l">중복</div></div>' +
@@ -877,9 +880,11 @@
       '</div>' +
       (ST.role === 'staff'
         ? '<p class="cnote">대화 분석은 카톡 단체방 취합 건이라 처리중·완료에 넣지 않았습니다</p>' : '') + '</div>' +
-      // 카톡 등록(일괄등록) 안내는 임원 화면에만 — 관리사무소 통계에는 넣지 않는다
+      // 카톡 일괄등록 안내는 임원 화면에만 — 관리사무소 통계에는 넣지 않는다
       (ST.role === 'staff'
-        ? '<div class="soon"><b>카톡 일괄등록 — 준비 중</b><p>카카오톡 대화 내보내기(.txt)를 올리면 민원을 자동으로 뽑아 검토 후 일괄 등록하는 기능입니다.</p></div>' : '') +
+        ? '<div class="soon bulk-cta"><b>카톡 대화 일괄등록</b>' +
+          '<p>카카오톡 대화 내보내기(.txt)를 올리면 민원 후보를 뽑아 검토한 뒤 한 번에 등록합니다.<br>개인 닉네임·동·호수는 읽는 즉시 지웁니다.</p>' +
+          '<button type="button" class="linkbtn" data-gobulk>일괄등록 열기</button></div>' : '') +
       '</div>';
   }
 
@@ -899,6 +904,16 @@
         renderStats(wrap, d);
       });
     });
+    U.$$('[data-dl]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () { download(b, b.getAttribute('data-dl')); });
+    });
+    U.$$('[data-gobulk]', wrap).forEach(function (b) {
+      b.addEventListener('click', function () {
+        ST.tab = 'b';
+        renderTabs();
+      });
+    });
+    syncDlScope();
   }
 
   function loadStats() {
@@ -915,6 +930,390 @@
       renderStats(wrap, r.data);
     }).catch(function () {
       wrap.innerHTML = '<div class="adm-stats"><div class="acard"><h3>통계를 불러오지 못했어요</h3></div></div>';
+    });
+  }
+
+  /* ───── 현황 다운로드 (엑셀 · 11월 양식 PDF) ───────────────── */
+  function scopeText() {
+    var parts = [];
+    parts.push(ST.status === 'all' ? '전체'
+      : ST.status === 'open' ? '처리중(미완료)'
+      : (C.STATUS[ST.status] && C.STATUS[ST.status].label) || ST.status);
+    if (ST.dup === 'dup') parts.push('중복만');
+    else if (ST.dup === 'unique') parts.push('중복 제외');
+    if (ST.role === 'office') parts.push('대화 분석 제외');
+    return parts.join(' · ');
+  }
+
+  function downloadCard() {
+    return '<div class="acard dcard"><div class="dhead"><h3>현황 다운로드</h3>' +
+      '<span class="dscope" id="dl-scope">' + U.esc(scopeText()) + '</span></div>' +
+      '<div class="sub">현재 조회 기준으로 내려받습니다 · 동·호수는 파일에 넣지 않습니다</div>' +
+      '<div class="dbtns">' +
+      '<button type="button" data-dl="xlsx">' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5"/><path d="M9 12h6M9 16h6"/></svg>' +
+      '엑셀 (.xlsx)</button>' +
+      '<button type="button" data-dl="pdf">' +
+      '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V3h12v6"/><rect x="4" y="9" width="16" height="8" rx="2"/><path d="M8 17h8v4H8z"/></svg>' +
+      'PDF (11월 양식)</button>' +
+      '</div>' +
+      '<p class="dnote">PDF는 미리보기를 확인한 뒤 인쇄·PDF 저장을 누르면 됩니다. 홈 화면 앱에서 인쇄가 막히면 사파리로 열어 주세요.</p>' +
+      '</div>';
+  }
+
+  function syncDlScope() {
+    var e = el('dl-scope');
+    if (e) e.textContent = scopeText();
+  }
+
+  function saveBlob(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    try { a.click(); } catch (e) { U.toast('파일을 저장하지 못했어요'); }
+    setTimeout(function () {
+      try { URL.revokeObjectURL(url); } catch (e) {}
+      if (a.parentNode) a.parentNode.removeChild(a);
+    }, 6000);
+  }
+
+  function locText(r) {
+    if (r.location_type === 'parking') return r.location_detail || '지하주차장';
+    if (r.location_type === 'dong') return r.location_detail || '동·라인';
+    return (r.location_detail && r.location_detail !== '단지 공통') ? r.location_detail : '단지 공통';
+  }
+
+  function saveXlsx(rows) {
+    var d = new Date();
+    var stamp = '' + d.getFullYear() + U.pad(d.getMonth() + 1) + U.pad(d.getDate());
+    var columns = [
+      { h: '순번', w: 6, n: true }, { h: '민원번호', w: 15 }, { h: '분야', w: 12 }, { h: '상태', w: 10 },
+      { h: '제목', w: 28 }, { h: '위치', w: 12 }, { h: '내용', w: 46 }, { h: '회신', w: 36 }, { h: '접수일', w: 12 }
+    ];
+    var data = rows.map(function (r, i) {
+      return [
+        i + 1,
+        r.ticket_no || '',
+        r.category || '',
+        (C.STATUS[r.status] && C.STATUS[r.status].label) || r.status || '',
+        r.title || '',
+        locText(r),
+        r.content || '',
+        r.public_reply || '',
+        String(r.shown_at || r.submitted_at || '').slice(0, 10)
+      ];
+    });
+    var blob = K.xlsx.build({ sheet: '민원 현황', columns: columns, rows: data });
+    saveBlob(blob, '칸소리_민원현황_' + stamp + '.xlsx');
+  }
+
+  function download(btn, kind) {
+    if (btn && btn.disabled) return;
+    var label = btn ? btn.innerHTML : '';
+    if (btn) { btn.disabled = true; btn.textContent = '만드는 중…'; }
+    A.admin.exportList(ST.token, { status: ST.status, dup: ST.dup }).then(function (r) {
+      if (btn) { btn.disabled = false; btn.innerHTML = label; }
+      var d = r.data || {};
+      if (!r.ok || d.ok === false) {
+        if (d.error === 'unauthorized') { K.session.del('km_adm_token'); showLogin(); return; }
+        U.toast('현황을 불러오지 못했어요. 다시 시도해 주세요', 2600);
+        return;
+      }
+      var rows = d.rows || [];
+      if (!rows.length) { U.toast('내려받을 민원이 없어요', 2400); return; }
+      if (d.total && d.total > rows.length) {
+        U.toast('전체 ' + d.total + '건 중 최근 ' + rows.length + '건만 담았어요', 2600);
+      }
+      if (kind === 'xlsx') {
+        saveXlsx(rows);
+        U.toast(rows.length + '건을 엑셀로 만들었어요', 2400);
+        return;
+      }
+      K.pdf.open({ rows: rows, scope: scopeText() + ' · ' + rows.length + '건' });
+    }).catch(function () {
+      if (btn) { btn.disabled = false; btn.innerHTML = label; }
+      U.toast('현황을 불러오지 못했어요. 다시 시도해 주세요', 2600);
+    });
+  }
+
+  /* ───── 카톡 일괄등록 (임원 전용) ───────────────────────────── */
+  var BULK = { items: [], busy: false, hideDup: false, name: '', stats: null };
+
+  function decodeText(buf) {
+    var u8 = new Uint8Array(buf);
+    var utf8 = new TextDecoder('utf-8').decode(u8);
+    var bad = (utf8.match(/\uFFFD/g) || []).length;
+    if (bad > Math.max(3, Math.floor(utf8.length * 0.002))) {
+      try { return new TextDecoder('euc-kr').decode(u8); } catch (e) {}
+    }
+    return utf8;
+  }
+
+  function bulkMeta(html) {
+    var box = el('bulk-meta');
+    if (!box) return;
+    box.hidden = !html;
+    box.innerHTML = html || '';
+  }
+
+  function catOptions(cur) {
+    return C.CATEGORIES.map(function (c) {
+      return '<option value="' + U.esc(c) + '"' + (c === cur ? ' selected' : '') + '>' + U.esc(c) + '</option>';
+    }).join('');
+  }
+
+  function locOptions(cur) {
+    return C.LOCATIONS.map(function (l) {
+      return '<option value="' + U.esc(l.k) + '"' + (l.k === cur ? ' selected' : '') + '>' + U.esc(l.v) + '</option>';
+    }).join('');
+  }
+
+  function bulkItemHtml(it, i) {
+    var d = new Date(it.submitted_at);
+    var date = isNaN(d.getTime()) ? '' : U.pad(d.getMonth() + 1) + '/' + U.pad(d.getDate());
+    return '<article class="bkitem' + (it.checked ? '' : ' off') + (it.existing ? ' isdup' : '') +
+      (it.registered ? ' done' : '') + '" data-bi="' + i + '">' +
+      '<div class="bkrow1">' +
+      '<button type="button" class="bkchk' + (it.checked ? ' on' : '') + '" data-bchk="' + i + '" ' +
+      'role="checkbox" aria-checked="' + (it.checked ? 'true' : 'false') + '" aria-label="이 항목 선택">✓</button>' +
+      '<span class="bkcat">' + U.esc(it.category) + '</span>' +
+      (it.existing ? '<span class="bkdup" title="기존에 등록된 민원: ' + U.esc(it.existing.title) + '">기존: ' +
+        U.esc(U.clip(it.existing.title, 12)) + '</span>' : '') +
+      (it.registered ? '<span class="bkdup ok">등록됨</span>' : '') +
+      '<span class="bkdate">' + date + ' · ' + (it.mentions || 1) + '회</span>' +
+      '</div>' +
+      '<input class="bkin-title" data-bt="' + i + '" maxlength="60" value="' + U.esc(it.title) + '" aria-label="제목">' +
+      '<textarea class="bkin-body" data-bb="' + i + '" maxlength="1000" rows="2" aria-label="내용">' + U.esc(it.content) + '</textarea>' +
+      '<div class="bksel">' +
+      '<select data-bc="' + i + '" aria-label="분야">' + catOptions(it.category) + '</select>' +
+      '<select data-bl="' + i + '" aria-label="위치">' + locOptions(it.location_type) + '</select>' +
+      '<input class="wide" data-bd="' + i + '" maxlength="30" value="' + U.esc(it.location_detail || '') + '" ' +
+      'placeholder="상세 위치 (예: 203동, 정문)" aria-label="상세 위치">' +
+      '</div></article>';
+  }
+
+  function bulkCount() {
+    var box = el('bulk-count');
+    if (!box) return;
+    var n = BULK.items.length;
+    var dup = BULK.items.filter(function (i) { return !!i.existing; }).length;
+    var sel = BULK.items.filter(function (i) { return i.checked && !i.registered; }).length;
+    box.innerHTML = '후보 <b>' + n + '건</b> · 기존 ' + dup + '건(체크 해제) · 선택 <b>' + sel + '건</b>';
+    var toggle = el('bulk-dup-toggle');
+    if (toggle) {
+      toggle.hidden = !dup;
+      toggle.textContent = BULK.hideDup ? '기존 등록 보기' : '기존 등록 숨기기';
+      toggle.classList.toggle('on', BULK.hideDup);
+    }
+    var all = el('bulk-all');
+    if (all) {
+      all.checked = sel > 0 && sel === BULK.items.filter(function (i) { return !i.registered; }).length;
+    }
+  }
+
+  function renderBulk() {
+    var list = el('bulk-list');
+    if (!list) return;
+    list.innerHTML = BULK.items.map(bulkItemHtml).join('');
+    list.classList.toggle('hide-dup', !!BULK.hideDup);
+    var res = el('bulk-res');
+    if (res) res.hidden = !BULK.items.length;
+    var bar = el('bulk-bar');
+    if (bar) bar.hidden = !BULK.items.length;
+    bulkCount();
+  }
+
+  function onBulkFile(file) {
+    if (!file) return;
+    if (!/\.txt$/i.test(file.name) && !/text\/plain/.test(file.type)) {
+      U.toast('.txt 파일을 골라 주세요', 2400);
+      return;
+    }
+    if (file.size > 20 * 1024 * 1024) {
+      U.toast('파일이 너무 커요 (20MB 이하)', 2400);
+      return;
+    }
+    var pick = el('bulk-file-btn');
+    if (pick) { pick.disabled = true; pick.textContent = '읽는 중…'; }
+    bulkMeta('<b>' + U.esc(file.name) + '</b><br>이 기기에서 읽는 중입니다…');
+
+    var fr = new FileReader();
+    fr.onerror = function () {
+      if (pick) { pick.disabled = false; pick.innerHTML = FILE_BTN; }
+      bulkMeta('');
+      U.toast('파일을 읽지 못했어요', 2400);
+    };
+    fr.onload = function () {
+      var text = decodeText(fr.result);
+      // 기존 민원(대화 분석 포함)과 제목을 대조하기 위해 공개 목록 전체를 받아 둔다
+      A.req('/rest/v1/public_complaints?select=id,title,content,status,ticket_no&limit=1000').then(function (r) {
+        return (r.ok && Array.isArray(r.data)) ? r.data : [];
+      }).catch(function () { return []; }).then(function (rows) {
+        var out;
+        try {
+          out = K.kakao.parse(text, rows);
+        } catch (e) {
+          if (pick) { pick.disabled = false; pick.innerHTML = FILE_BTN; }
+          bulkMeta('');
+          U.toast('대화 파일을 알아보지 못했어요. 카카오톡에서 내보낸 .txt인지 확인해 주세요', 3200);
+          return;
+        }
+        BULK.name = file.name;
+        BULK.items = out.items || [];
+        BULK.stats = out.stats || null;
+        if (pick) { pick.disabled = false; pick.innerHTML = FILE_BTN; }
+        var st = BULK.stats || {};
+        bulkMeta('<b>' + U.esc(file.name) + '</b><br>메시지 ' + (st.messages || 0) + '개 · 민원 언급 ' +
+          (st.candidates || 0) + '건 → 후보 <b>' + (st.items || 0) + '건</b>' +
+          (st.existing ? ' · 기존과 겹쳐 체크 해제 ' + st.existing + '건' : ''));
+        renderBulk();
+        if (!BULK.items.length) {
+          U.toast('민원으로 볼 만한 대화를 찾지 못했어요', 3000);
+        }
+      });
+    };
+    fr.readAsArrayBuffer(file);
+  }
+
+  var FILE_BTN = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+    'stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/>' +
+    '<path d="M4 16v3.2c0 .5.4.8.9.8h14.2c.5 0 .9-.3.9-.8V16"/></svg> .txt 파일 선택';
+
+  function bulkSetAll(on) {
+    BULK.items.forEach(function (it) { if (!it.registered) it.checked = !!on; });
+    renderBulk();
+  }
+
+  function bulkRegister() {
+    if (BULK.busy) return;
+    var picked = BULK.items.filter(function (it) { return it.checked && !it.registered; });
+    if (!picked.length) { U.toast('등록할 항목을 선택해 주세요', 2400); return; }
+    for (var i = 0; i < picked.length; i++) {
+      if (!String(picked[i].title || '').trim()) {
+        U.toast('제목이 빈 항목이 있어요 (' + (i + 1) + '번째) — 제목을 채우거나 선택을 풀어 주세요', 3000);
+        return;
+      }
+    }
+    var btn = el('bulk-go');
+    var label = btn ? btn.textContent : '';
+    BULK.busy = true;
+    if (btn) { btn.disabled = true; btn.textContent = '등록 중…'; }
+    var payload = picked.map(function (it) {
+      return {
+        title: String(it.title).trim(),
+        content: String(it.content || '').trim(),
+        category: it.category,
+        location_type: it.location_type,
+        location_detail: it.location_detail || '',
+        submitted_at: it.submitted_at
+      };
+    });
+
+    A.admin.bulkImport(ST.token, payload).then(function (r) {
+      BULK.busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+      var d = r.data || {};
+      if (r.ok && d.ok) {
+        var n = d.inserted || 0;
+        var skip = d.skipped || 0;
+        // 저장된 제목을 다시 받아, 실제로 들어간 건은 '등록됨', 건너뛴 건은 '기존'으로 표시한다
+        A.req('/rest/v1/public_complaints?select=title&status=eq.' + encodeURIComponent(C.ANALYSIS_STATUS) + '&limit=1000')
+          .then(function (rr) {
+            var have = {};
+            ((rr.ok && Array.isArray(rr.data)) ? rr.data : []).forEach(function (x) {
+              have[String(x.title || '').trim().toLowerCase()] = 1;
+            });
+            picked.forEach(function (it) {
+              it.checked = false;
+              if (have[String(it.title).trim().toLowerCase()]) it.registered = true;
+              else it.existing = it.existing || { title: '이미 등록된 민원', status: C.ANALYSIS_STATUS };
+            });
+            renderBulk();
+          }).catch(function () {
+            picked.forEach(function (it) { it.checked = false; it.registered = n > 0; });
+            renderBulk();
+          });
+        U.toast(n + '건을 등록했어요' + (skip ? ' · 이미 있어 건너뛴 ' + skip + '건' : ''), 3000);
+        if (n) {
+          loadSummary();
+          loadList(true);
+        }
+        return;
+      }
+      var code = d.error || 'error';
+      if (code === 'unauthorized') { K.session.del('km_adm_token'); showLogin(); return; }
+      U.toast(code === 'forbidden' ? '칸소리 임원 모드에서만 일괄등록할 수 있어요'
+        : code === 'too_many' ? '한 번에 200건까지만 등록할 수 있어요 · 나눠서 등록해 주세요'
+        : '일괄등록에 실패했어요. 다시 시도해 주세요', 2800);
+    }).catch(function () {
+      BULK.busy = false;
+      if (btn) { btn.disabled = false; btn.textContent = label; }
+      U.toast('일괄등록에 실패했어요. 네트워크를 확인해 주세요', 2800);
+    });
+  }
+
+  function bindBulk() {
+    var file = el('bulk-file');
+    var pick = el('bulk-file-btn');
+    if (pick && file) {
+      pick.addEventListener('click', function () { file.click(); });
+      file.addEventListener('change', function () {
+        var f = this.files && this.files[0];
+        this.value = '';
+        onBulkFile(f);
+      });
+    }
+    var list = el('bulk-list');
+    if (list) {
+      list.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('[data-bchk]') : null;
+        if (!b) return;
+        var i = parseInt(b.getAttribute('data-bchk'), 10);
+        var it = BULK.items[i];
+        if (!it || it.registered) return;
+        it.checked = !it.checked;
+        b.classList.toggle('on', it.checked);
+        b.setAttribute('aria-checked', it.checked ? 'true' : 'false');
+        var card = b.closest('.bkitem');
+        if (card) card.classList.toggle('off', !it.checked);
+        bulkCount();
+      });
+      var onEdit = function (e) {
+        var t = e.target;
+        if (!t || !t.getAttribute) return;
+        var i, it;
+        if (t.hasAttribute('data-bt')) {
+          i = parseInt(t.getAttribute('data-bt'), 10); it = BULK.items[i];
+          if (it) it.title = t.value;
+        } else if (t.hasAttribute('data-bb')) {
+          i = parseInt(t.getAttribute('data-bb'), 10); it = BULK.items[i];
+          if (it) it.content = t.value;
+        } else if (t.hasAttribute('data-bd')) {
+          i = parseInt(t.getAttribute('data-bd'), 10); it = BULK.items[i];
+          if (it) it.location_detail = t.value;
+        } else if (t.hasAttribute('data-bc')) {
+          i = parseInt(t.getAttribute('data-bc'), 10); it = BULK.items[i];
+          if (it) it.category = t.value;
+        } else if (t.hasAttribute('data-bl')) {
+          i = parseInt(t.getAttribute('data-bl'), 10); it = BULK.items[i];
+          if (it) it.location_type = t.value;
+        }
+      };
+      list.addEventListener('input', onEdit);
+      list.addEventListener('change', onEdit);
+    }
+    var all = el('bulk-all');
+    if (all) all.addEventListener('change', function () { bulkSetAll(this.checked); });
+    var go = el('bulk-go');
+    if (go) go.addEventListener('click', bulkRegister);
+    var dt = el('bulk-dup-toggle');
+    if (dt) dt.addEventListener('click', function () {
+      BULK.hideDup = !BULK.hideDup;
+      if (list) list.classList.toggle('hide-dup', BULK.hideDup);
+      bulkCount();
     });
   }
 
@@ -1061,6 +1460,13 @@
       });
     }
     el('adm-logout').addEventListener('click', logout);
+    bindBulk();
+    if (K.pdf && K.pdf.bind) K.pdf.bind();
+    var dlq = el('adm-dl-quick');
+    if (dlq) dlq.addEventListener('click', function () {
+      ST.tab = 's';
+      renderTabs();
+    });
     var pwBtn = el('btn-adm-pw');
     if (pwBtn) pwBtn.addEventListener('click', openPwSheet);
     var more = el('adm-more-btn');

@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — ui.js (v: 20261213e)
+/* 칸소리 민원 창구 — ui.js (v: 20261213h)
    v20261213a: '대화 분석' 상태(카톡 단체방 대화 분석 건) — 상태 칩을 완료 오른쪽에 두고,
                카톡 건은 의견 라벨 '논의 상세', 날짜 표기 '대화'로 보여 준다. 탭하면 상세 시트.
    v20261213c: 상단 KPI 네 칸(전체 접수·처리중·완료·대화 분석)을 상태 필터 버튼으로 만든다.
@@ -6,7 +6,8 @@
    v20261213d: 버튼으로 바꾸며 늘어난 카드 높이를 보정해 390 폭 레이아웃을 그대로 둔다.
    v20261213e: 상단 '처리중' 칸(data-kst="open")은 접수·검토중·처리중을 함께 걸러 준다 →
                칸의 숫자(open)와 목록 건수가 같아진다. 그 셋은 상태 칸에 옅은 '포함' 표시(part)로,
-               아래 '처리중' 칸(working)을 직접 누르면 그 칸만 켜지고 상단 칸은 꺼진다. */
+               아래 '처리중' 칸(working)을 직접 누르면 그 칸만 켜지고 상단 칸은 꺼진다.
+   v20261213h: 입주민 '전체' 목록이 0건이고 '대화 분석' 건이 있으면, 그 목록으로 바로 가는 안내·버튼을 보여 준다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -20,6 +21,7 @@
     rows: [],
     loading: false,
     done: false,
+    talk: null,          // '대화 분석' 건수 — 전체 목록이 비었을 때 안내에 쓴다
     form: { cat: '', loc: 'common', photos: [], consent: false, busy: false },
     views: { list: U.$('#view-list'), form: U.$('#view-form'), admin: U.$('#view-admin') }
   };
@@ -243,11 +245,25 @@
     if (empty) {
       if (!S.rows.length && !S.loading) {
         empty.hidden = false;
-        empty.innerHTML = S.mode === 'mine'
-          ? '<b>아직 이 기기에서 접수한 민원이 없어요</b>아래 버튼으로 민원을 접수하면 여기에서 처리 상황을 볼 수 있어요.'
-          : '<b>표시할 민원이 없어요</b>필터를 바꾸거나 새 민원을 접수해 주세요.';
-      } else if (S.rows.length) {
-        empty.hidden = true;
+        if (S.mode === 'mine') {
+          empty.innerHTML = '<b>아직 이 기기에서 접수한 민원이 없어요</b>아래 버튼으로 민원을 접수하면 여기에서 처리 상황을 볼 수 있어요.';
+        } else if (S.status === 'all' && S.category === 'all' && S.talk > 0) {
+          // 아직 공식 접수는 없지만 카톡방에서 분석된 민원이 있을 때 — 바로 그 목록으로 안내한다
+          empty.innerHTML = '<div class="etalk"><b>아직 공식 접수된 민원이 없어요</b>' +
+            '상단 「대화 분석」을 누르면 카톡방 민원 ' + S.talk + '건을 볼 수 있어요</div>' +
+            '<button type="button" class="btn-talk" id="btn-empty-talk">대화 분석 ' + S.talk + '건 보기' +
+            '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" ' +
+            'stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>';
+          var tb = U.$('#btn-empty-talk');
+          if (tb) tb.addEventListener('click', function () {
+            S.status = C.ANALYSIS_STATUS;
+            renderFilters();
+            loadList(true);
+            U.resetScroll();
+          });
+        } else {
+          empty.innerHTML = '<b>표시할 민원이 없어요</b>필터를 바꾸거나 새 민원을 접수해 주세요.';
+        }
       } else {
         empty.hidden = true;
       }
@@ -352,6 +368,13 @@
       put(d, c.done);
       put(k, c.talk);
       if (sub) sub.textContent = '이번 달 ' + (c.month == null ? '–' : c.month) + '건';
+      var was = S.talk;
+      S.talk = (typeof c.talk === 'number') ? c.talk : null;
+      // 빈 목록 안내가 '대화 분석 N건' 숫자를 쓰므로, 건수를 받은 뒤 한 번 다시 그린다
+      if (was !== S.talk && !S.rows.length && !S.loading && S.mode === 'all' &&
+          S.status === 'all' && S.category === 'all') {
+        renderRows(false);
+      }
     });
   }
 
