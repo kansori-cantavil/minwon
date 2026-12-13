@@ -21,9 +21,10 @@
      시스템이 그 위에 흐린 유리를 덮는다(상단 '뿌옇게' 원인). default 로 두면 상태바는
      불투명하게 페이지 색을 받고 내용은 그 아래에서 시작한다. (iOS는 설치 시점 값을 읽으니
      홈 화면에 다시 추가해야 반영된다)
-     v20261212h: B안 클래식 딥 네이비(#2C4975) — theme-color·매니페스트·아이콘 색을 함께 맞췄다. -->
+     v20261212h: B안 클래식 딥 네이비(#2C4975) — theme-color·매니페스트·아이콘 색을 함께 맞췄다.
+     v20261213b: '대화 분석' 상태·안건접수 반영(상단 KPI에 대화 분석 칸 추가). -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/app.css?v=20261212h">
+<link rel="stylesheet" href="css/app.css?v=20261213b">
 </head>
 <body>
 <div class="app" id="app">
@@ -60,12 +61,13 @@
         <div class="cell"><div class="v" id="kpi-total"><span class="skel"></span></div><div class="l">전체 접수</div><div class="s" id="kpi-sub">이번 달 –</div></div>
         <div class="cell a"><div class="v" id="kpi-open"><span class="skel"></span></div><div class="l">처리중</div></div>
         <div class="cell g"><div class="v" id="kpi-done"><span class="skel"></span></div><div class="l">완료</div></div>
+        <div class="cell t"><div class="v" id="kpi-talk"><span class="skel"></span></div><div class="l">대화 분석</div></div>
       </div>
 
       <div class="filters">
         <div class="chips" id="chips-cat"></div>
         <div class="subrow">
-          <div id="togs-status" style="display:flex;gap:5px"></div>
+          <div id="togs-status" style="display:flex;gap:5px;flex-wrap:wrap;flex:1 1 auto;min-width:0"></div>
           <button class="sort" id="btn-sort">최신순
             <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
           </button>
@@ -234,12 +236,15 @@
           <div id="adm-sum" hidden></div>
           <div class="filters">
             <div class="subrow">
-              <div id="adm-togs" style="display:flex;gap:5px"></div>
+              <div id="adm-togs" style="display:flex;gap:5px;flex-wrap:wrap;flex:1 1 auto;min-width:0"></div>
+            </div>
+            <div class="subrow" style="align-items:center">
+              <span class="dlabel">중복</span>
+              <div id="adm-dups" style="display:flex;gap:5px;flex-wrap:wrap;min-width:0"></div>
               <button class="sort" id="adm-sort">최신순
                 <svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
               </button>
             </div>
-            <div class="subrow" id="adm-dups" style="display:flex;gap:5px;align-items:center"></div>
           </div>
           <div class="olist" id="adm-list"></div>
           <p class="empty" id="adm-empty" hidden></p>
@@ -288,14 +293,14 @@
   <div id="toast" role="status" aria-live="polite"></div>
 </div>
 
-<script src="js/config.js?v=20261212h" defer></script>
-<script src="js/util.js?v=20261212h" defer></script>
-<script src="js/storage.js?v=20261212h" defer></script>
-<script src="js/api.js?v=20261212h" defer></script>
-<script src="js/image.js?v=20261212h" defer></script>
-<script src="js/ui.js?v=20261212h" defer></script>
-<script src="js/pwa.js?v=20261212h" defer></script>
-<script src="js/admin.js?v=20261212h" defer></script>
-<script src="js/app.js?v=20261212h" defer></script>
+<script src="js/config.js?v=20261213b" defer></script>
+<script src="js/util.js?v=20261213b" defer></script>
+<script src="js/storage.js?v=20261213b" defer></script>
+<script src="js/api.js?v=20261213b" defer></script>
+<script src="js/image.js?v=20261213b" defer></script>
+<script src="js/ui.js?v=20261213b" defer></script>
+<script src="js/pwa.js?v=20261213b" defer></script>
+<script src="js/admin.js?v=20261213b" defer></script>
+<script src="js/app.js?v=20261213b" defer></script>
 </body>
 </html>

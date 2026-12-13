@@ -1,9 +1,10 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261212f)
+/* 칸소리 민원 창구 — admin.js (v: 20261213a)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐).
    v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터.
-   v20261212f: 통계 탭에 월별 누적 막대 그래프(카테고리 5색·범례·월 탭 상세·전체/고유 토글)와
-              카테고리별 가로 막대 그래프 추가. */
+   v20261212f: 통계 탭에 월별 누적 막대 그래프와 카테고리별 가로 막대 추가.
+   v20261213a: '대화 분석' 상태 — 카톡 건은 상태 칸·의견 라벨·날짜 표기를 '대화'로 구분하고
+               통계에서 처리중·완료와 섞지 않고 따로 센다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -99,7 +100,11 @@
     el('adm-sub').textContent = ST.role === 'staff' ? '민원 처리 · 통계 · 일괄등록(준비 중)' : '민원 상태 변경과 회신 작성';
     el('adm-role-pill').textContent = C.ROLES[ST.role] || '관리자';
     el('adm-tab-b-btn').hidden = ST.role !== 'staff';
-    if (ST.role === 'office' && ST.tab === 'b') ST.tab = 'q';
+    if (ST.role === 'office' && (ST.tab === 'b' || ST.status === C.ANALYSIS_STATUS)) {
+      if (ST.tab === 'b') ST.tab = 'q';
+      ST.status = 'all';
+    }
+    renderAdmFilters();   // 역할이 정해진 뒤 다시 그린다(임원만 '대화 분석' 칸이 붙는다)
     renderTabs();
     loadSummary();
     loadList(true);
@@ -118,6 +123,8 @@
   function statusTogs() {
     var items = [['all', '전체'], ['received', '접수'], ['reviewing', '검토중'], ['working', '처리중'],
       ['completed', '완료'], ['rejected', '불가']];
+    // '대화 분석'은 임원 화면에서만 — 관리사무소는 실제 접수된 민원만 본다
+    if (ST.role === 'staff') items.push([C.ANALYSIS_STATUS, '대화 분석']);
     return items.map(function (it) {
       return '<button type="button" class="tog' + (ST.status === it[0] ? ' on' : '') + '" data-ast="' + it[0] + '">' +
         it[1] + '</button>';
@@ -146,7 +153,7 @@
     }
     var dwrap = el('adm-dups');
     if (dwrap) {
-      dwrap.innerHTML = '<span class="dlabel">중복</span>' + dupTogs();
+      dwrap.innerHTML = dupTogs();
       U.$$('[data-adup]', dwrap).forEach(function (b) {
         b.addEventListener('click', function () {
           ST.dup = b.getAttribute('data-adup');
@@ -176,6 +183,7 @@
     var box = el('adm-sum');
     var d = ST.stats;
     if (!box || !d) return;
+    var isStaff = ST.role === 'staff';
     box.innerHTML =
       '<div class="asum">' +
       '<div class="as"><b>' + fmt(d.total) + '</b><span>전체 접수</span></div>' +
@@ -183,8 +191,10 @@
       '<div class="as un"><b>' + fmt(d.uniques) + '</b><span>고유 민원</span></div>' +
       '<div class="as op"><b>' + fmt(d.open_unique) + '</b><span>처리중</span></div>' +
       '<div class="as dn"><b>' + fmt(d.completed_unique) + '</b><span>완료</span></div>' +
+      (isStaff ? '<div class="as tk"><b>' + fmt(d.analysis_unique) + '</b><span>대화 분석</span></div>' : '') +
       '</div>' +
-      '<p class="asum-n">처리중·완료는 <b>중복 제외(고유)</b> 기준</p>';
+      '<p class="asum-n">처리중·완료는 <b>중복 제외(고유)</b> 기준' +
+      (d.late ? ' · 확인 지연 <b>' + d.late + '건</b>' : '') + '</p>';
     box.hidden = false;
   }
 
@@ -207,10 +217,13 @@
   }
 
   var SEG = [['reviewing', '검토중'], ['working', '처리중'], ['completed', '처리완료'], ['rejected', '처리불가']];
+  var SEG_TALK = ['대화 분석', '대화 분석'];
 
   function adminCard(r) {
     var st = C.STATUS[r.status] || { label: r.status, cls: 'b-new' };
     var photos = Array.isArray(r.photo_urls) ? r.photo_urls : [];
+    var talk = r.status === C.ANALYSIS_STATUS;
+    var segs = talk ? SEG.concat([SEG_TALK]) : SEG;
     var loc = '';
     for (var i = 0; i < C.LOCATIONS.length; i++) if (C.LOCATIONS[i].k === r.location_type) loc = C.LOCATIONS[i].v;
     var h = '<article class="ocard' + (r.duplicate_of ? ' isdup' : '') + '" data-card="' + U.esc(r.id) + '">';
@@ -218,12 +231,14 @@
       dupBadgeHtml(r) +
       '<span class="cat">' + U.esc(r.category || '') + '</span>' +
       '<span class="num">' + U.esc(r.ticket_no || '') + '</span></div>';
-    h += '<h3>' + U.esc(r.title) + '</h3>';
+    h += '<h3>' + (r.late ? '<span class="late" aria-label="3일 이상 확인 지연" title="3일 넘게 확인·답변이 없어요">!</span>' : '') +
+      U.esc(r.title) + '</h3>';
     if (r.content) h += '<p class="body">' + U.esc(r.content) + '</p>';
     h += '<div class="ometa">' +
       (r.dong_ho_private ? '<b>' + U.esc(r.dong_ho_private) + '</b> · ' : '') +
-      U.esc(loc) + ' · 공감 ' + (r.votes_count || 0) + ' · ' + U.esc(U.mmdd(r.submitted_at)) + ' 접수' +
-      (r.source && r.source !== 'web' ? ' · ' + U.esc(r.source) : '') +
+      U.esc(loc) + ' · 공감 ' + (r.votes_count || 0) + ' · ' + U.esc(U.mmdd(r.agenda_at || r.submitted_at)) +
+      (talk ? ' 대화' : ' 접수') +
+      (r.source && r.source !== 'web' && !talk ? ' · ' + U.esc(r.source) : '') +
       '</div>';
     if (photos.length) {
       h += '<div class="ophotos">';
@@ -233,11 +248,14 @@
       h += '</div>';
     }
     h += '<div class="dupwrap">' + dupRowHtml(r) + '</div>';
-    h += '<div class="seg4" data-seg>' + SEG.map(function (s) {
-      return '<button type="button" class="s' + (r.status === s[0] ? ' on ' + s[0] : '') + '" data-set="' + s[0] + '">' +
+    h += '<div class="seg4' + (segs.length > 4 ? ' five' : '') + '" data-seg>' + segs.map(function (s) {
+      var on = r.status === s[0];
+      var cls = s[0] === C.ANALYSIS_STATUS ? 'analysis' : s[0];
+      return '<button type="button" class="s' + (on ? ' on ' + cls : '') + '" data-set="' + s[0] + '">' +
         s[1] + '</button>';
     }).join('') + '</div>';
-    h += '<div class="memolabel">관리소 회신 <span class="auto">입주민에게 그대로 공개</span></div>' +
+    h += '<div class="memolabel">' + (talk ? '논의 상세' : '관리소 회신') +
+      ' <span class="auto">입주민에게 그대로 공개</span></div>' +
       '<textarea class="memo" data-reply maxlength="500" placeholder="예) 센서 부품 발주 완료, 12/14 교체 예정">' +
       U.esc(r.public_reply || '') + '</textarea>';
     h += '<div class="memolabel">내부 메모 <span class="auto">입주민에게 보이지 않음</span></div>' +
@@ -275,7 +293,7 @@
         U.$$('[data-set]', seg).forEach(function (s) {
           s.addEventListener('click', function () {
             U.$$('[data-set]', seg).forEach(function (x) {
-              x.classList.remove('on', 'reviewing', 'working', 'completed', 'rejected');
+              x.classList.remove('on', 'reviewing', 'working', 'completed', 'rejected', 'analysis');
             });
             s.classList.add('on', s.getAttribute('data-set'));
           });
@@ -322,7 +340,10 @@
       ST.offset += rows.length;
       ST.done = rows.length < 30;
       renderRows(!reset, rows);
-      var noReply = ST.rows.filter(function (x) { return !x.public_reply && x.status !== 'completed' && x.status !== 'rejected'; }).length;
+      var noReply = ST.rows.filter(function (x) {
+        return !x.public_reply && x.status !== 'completed' && x.status !== 'rejected' &&
+          x.status !== C.ANALYSIS_STATUS;
+      }).length;
       var dupNote = ST.dup === 'dup' ? '중복만 ' : ST.dup === 'unique' ? '고유만 ' : '';
       el('adm-count').textContent = dupNote + '전체 ' + ST.total + '건 · 불러온 ' + ST.rows.length + '건';
       el('adm-count2').textContent = '회신 대기 ' + noReply + '건 · 저장하면 입주민 화면에 바로 반영됩니다';
@@ -530,6 +551,112 @@
     });
   }
 
+  /* ───── 관리 시트 — 카드를 누르면 열리는 상세(임원은 여기서 '안건접수') ───── */
+  function rowById(id) {
+    var row = null;
+    ST.rows.forEach(function (x) { if (x.id === id) row = x; });
+    return row;
+  }
+
+  function openManageSheet(id) {
+    var r = rowById(id);
+    if (!r) return;
+    var st = C.STATUS[r.status] || { label: r.status, cls: 'b-new' };
+    var talk = r.status === C.ANALYSIS_STATUS;
+    var canPromote = talk && ST.role === 'staff';
+    var photos = Array.isArray(r.photo_urls) ? r.photo_urls : [];
+    var h = '<button class="x" data-close="1" aria-label="닫기">✕</button>' +
+      '<div class="dtop"><span class="badge ' + st.cls + '">' + U.esc(st.label) + '</span>' +
+      (r.author_label ? '<span class="who">' + U.esc(r.author_label) + '</span>' : '') +
+      '<span class="dcat">' + U.esc(r.category || '') +
+      (r.location_type && r.location_type !== 'common' ?
+        ' · ' + U.esc((C.LOCATIONS.filter(function (x) { return x.k === r.location_type; })[0] || {}).v || '') : '') +
+      '</span>' + (r.ticket_no ? '<span class="dnum">' + U.esc(r.ticket_no) + '</span>' : '') + '</div>' +
+      '<h3 class="dtitle">' + U.esc(r.title) + '</h3>' +
+      '<div class="dmeta"><span>' + U.esc(U.mmdd(r.agenda_at || r.submitted_at)) + (talk ? ' 대화' : ' 접수') + '</span>' +
+      (r.agenda_at && U.mmdd(r.agenda_at) !== U.mmdd(r.submitted_at)
+        ? '<span class="sub2">카톡 최초 제기 ' + U.esc(U.mmdd(r.submitted_at)) + '</span>' : '') +
+      (r.dong_ho_private ? '<span class="sub2">' + U.esc(r.dong_ho_private) + '</span>' : '') + '</div>' +
+      (r.late ? '<div class="dlate"><b>3일 지연</b> 마지막 확인·답변 후 3일이 넘었어요</div>' : '');
+    if (r.content) h += '<p class="dbody">' + U.esc(r.content) + '</p>';
+    if (photos.length) {
+      h += '<div class="dphotos">';
+      photos.slice(0, 3).forEach(function (u) {
+        h += '<img src="' + U.esc(u) + '" alt="첨부 사진" loading="lazy" decoding="async" data-dimg="' + U.esc(u) + '">';
+      });
+      h += '</div>';
+    }
+    if (r.public_reply) {
+      h += '<div class="dsect' + (talk ? ' talk' : '') + '"><div class="dh">' + (talk ? '논의 상세' : '관리사무소 의견') +
+        '</div><p>' + U.esc(r.public_reply) + '</p></div>';
+    }
+    if (r.office_memo) {
+      h += '<div class="dsect memo"><div class="dh">내부 메모</div><p>' + U.esc(r.office_memo) + '</p></div>';
+    }
+    h += '<div class="sheet-acts"><button type="button" class="btn-line" data-close="1">닫기</button>' +
+      (canPromote ? '<button type="button" class="btn-solid" data-promote="' + U.esc(r.id) + '">안건접수</button>' : '') +
+      '</div>';
+    if (canPromote) {
+      h += '<p class="dnote">안건접수하면 <b>접수</b> 상태로 바꿔 입주민 현황 맨 위에 「칸소리」 명의로 올립니다. ' +
+        '공개 의견은 빈칸으로 시작하고, 지금까지의 카톡 논의는 내부 메모로 옮겨 둡니다.</p>';
+    }
+    var el = K.ui.sheet(h);
+    U.$$('[data-dimg]', el).forEach(function (img) {
+      img.addEventListener('click', function () { K.ui.lightbox(img.getAttribute('data-dimg')); });
+    });
+    var pbtn = U.$('[data-promote]', el);
+    if (pbtn) pbtn.addEventListener('click', function () { confirmPromote(pbtn.getAttribute('data-promote')); });
+  }
+
+  function confirmPromote(id) {
+    var r = rowById(id);
+    if (!r) return;
+    var el = K.ui.sheet('<button class="x" data-close="1" aria-label="닫기">✕</button>' +
+      '<h3>안건으로 접수할까요?</h3>' +
+      '<p class="sub">' + (r.ticket_no ? '<b>' + U.esc(r.ticket_no) + '</b> ' : '') +
+      U.esc(r.title) + '<br>입주민 현황에 <b>「칸소리」 명의의 접수 안건</b>으로 올라갑니다. 공개 의견은 빈칸입니다.</p>' +
+      '<div class="sheet-acts"><button type="button" class="btn-line" data-close="1">취소</button>' +
+      '<button type="button" class="btn-solid" data-ok>안건접수</button></div>');
+    var ok = U.$('[data-ok]', el);
+    if (ok) ok.addEventListener('click', function () { promote(id, ok); });
+  }
+
+  function promote(id, btn) {
+    if (!ST.token) { showLogin(); return; }
+    var label = btn.textContent;
+    btn.disabled = true;
+    btn.textContent = '등록 중…';
+    A.admin.promote(ST.token, id).then(function (r) {
+      var d = r.data || {};
+      if (r.ok && d.ok) {
+        var row = d.row || {};
+        ST.rows.forEach(function (x) {
+          if (x.id === id) {
+            x.status = row.status; x.public_reply = row.public_reply; x.office_memo = row.office_memo;
+            x.agenda_at = row.agenda_at; x.author_label = row.author_label;
+            x.dong_ho_private = row.dong_ho_private; x.completed_at = row.completed_at;
+          }
+        });
+        K.ui.closeSheet();
+        U.toast('안건으로 접수했어요 · 입주민 현황 맨 위에 올렸습니다', 2600);
+        loadSummary();
+        loadList(true);
+        return;
+      }
+      btn.disabled = false;
+      btn.textContent = label;
+      var code = d.error || 'error';
+      if (code === 'unauthorized') { K.session.del('km_adm_token'); K.ui.closeSheet(); showLogin(); return; }
+      if (code === 'forbidden') U.toast('칸소리 임원 모드에서만 안건접수할 수 있어요', 2600);
+      else if (code === 'not_analysis') U.toast('이미 안건으로 접수됐거나 대화 분석 건이 아니에요', 2600);
+      else U.toast('안건접수에 실패했어요. 다시 시도해 주세요', 2600);
+    }).catch(function () {
+      btn.disabled = false;
+      btn.textContent = label;
+      U.toast('안건접수에 실패했어요. 다시 시도해 주세요', 2600);
+    });
+  }
+
   /* ───── 통계 탭: 월별 누적 막대 + 카테고리별 가로 막대 (순수 CSS) ───── */
   var CHART = { mode: 'all', sel: '' };
 
@@ -696,7 +823,10 @@
       '<div class="drow"><span class="dl">처리중</span><span class="dv">' + all('working') + '</span><span class="du">고유 ' + u('working') + '</span></div>' +
       '<div class="drow"><span class="dl">완료</span><span class="dv">' + all('completed') + '</span><span class="du">고유 ' + u('completed') + '</span></div>' +
       '<div class="drow"><span class="dl">처리불가</span><span class="dv">' + all('rejected') + '</span><span class="du">고유 ' + u('rejected') + '</span></div>' +
-      '</div></div>' +
+      (ST.role === 'staff' ? '<div class="drow talk"><span class="dl">대화 분석</span><span class="dv">' + all(C.ANALYSIS_STATUS) + '</span><span class="du">고유 ' + u(C.ANALYSIS_STATUS) + '</span></div>' : '') +
+      '</div>' +
+      (ST.role === 'staff'
+        ? '<p class="cnote">대화 분석은 카톡 단체방 취합 건이라 처리중·완료에 넣지 않았습니다</p>' : '') + '</div>' +
       '<div class="soon"><b>카톡 일괄등록 — 준비 중</b><p>카카오톡 대화 내보내기(.txt)를 올리면 민원을 자동으로 뽑아 검토 후 일괄 등록하는 기능입니다.</p></div>' +
       '</div>';
   }
@@ -883,6 +1013,15 @@
     if (pwBtn) pwBtn.addEventListener('click', openPwSheet);
     var more = el('adm-more-btn');
     if (more) more.addEventListener('click', function () { loadList(false); });
+    // 카드를 누르면 관리 시트 — 카드 안의 입력·버튼·사진·중복 줄은 각자 동작을 그대로 둔다
+    var admList = el('adm-list');
+    if (admList) admList.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('button, textarea, input, img[data-img], [data-duprow]')) return;
+      var card = t.closest('[data-card]');
+      if (card) openManageSheet(card.getAttribute('data-card'));
+    });
     var sort = el('adm-sort');
     if (sort) sort.addEventListener('click', function () {
       ST.sort = ST.sort === 'votes' ? 'new' : 'votes';

@@ -2,3 +2,4 @@
 scripts/
 *.log
 .DS_Store
+.shots/

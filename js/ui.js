@@ -1,4 +1,6 @@
-/* 칸소리 민원 창구 — ui.js (v: 20261212f) */
+/* 칸소리 민원 창구 — ui.js (v: 20261213a)
+   v20261213a: '대화 분석' 상태(카톡 단체방 대화 분석 건) — 상태 칩을 완료 오른쪽에 두고,
+               카톡 건은 의견 라벨 '논의 상세', 날짜 표기 '대화'로 보여 준다. 탭하면 상세 시트. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -75,7 +77,8 @@
   }
 
   function statusTogHtml() {
-    var items = [['all', '전체'], ['received', '접수'], ['open', '처리중'], ['completed', '완료']];
+    var items = [['all', '전체'], ['received', '접수'], ['reviewing', '검토중'], ['working', '처리중'],
+      ['completed', '완료'], [C.ANALYSIS_STATUS, '대화 분석']];
     return items.map(function (it) {
       return '<button type="button" class="tog' + (S.status === it[0] ? ' on' : '') + '" data-st="' + it[0] + '">' +
         it[1] + '</button>';
@@ -114,12 +117,24 @@
     return '';
   }
 
+  // 카톡 단체방 '대화 분석' 건 — 관리사무소가 쓴 글이 아니라 '논의 상세'·'대화'로 표기한다
+  // (임원이 '안건접수'를 누르면 상태가 '접수'로 바뀌면서 일반 안건 표기로 돌아간다)
+  function isTalk(r) {
+    return !!r && r.status === C.ANALYSIS_STATUS;
+  }
+
+  function shownAt(r) {
+    return (r && (r.agenda_at || r.submitted_at)) || '';
+  }
+
   function cardHtml(r) {
     var st = C.STATUS[r.status] || { label: r.status || '접수', cls: 'b-new' };
     var voted = K.voted().indexOf(r.id) !== -1;
     var photos = Array.isArray(r.photo_urls) ? r.photo_urls : [];
+    var talk = isTalk(r);
     var h = '<article class="card" data-id="' + U.esc(r.id) + '">';
     h += '<div class="c-top"><span class="badge ' + st.cls + '">' + U.esc(st.label) + '</span>';
+    if (r.author_label) h += '<span class="who">' + U.esc(r.author_label) + '</span>';
     h += '<span class="cat">' + U.esc(r.category || '기타');
     if (r.location_type && r.location_type !== 'common') h += ' · ' + U.esc(locLabel(r.location_type));
     h += '</span></div>';
@@ -133,12 +148,14 @@
       h += '</div>';
     }
     if (r.public_reply) {
-      h += '<div class="c-reply"><span class="k">관리소</span><span class="t">' + U.esc(r.public_reply) + '</span></div>';
+      h += '<div class="c-reply' + (talk ? ' talk' : '') + '"><span class="k">' + (talk ? '논의 상세' : '관리소') +
+        '</span><span class="t">' + U.esc(r.public_reply) + '</span></div>';
     }
     h += '<div class="c-meta">';
     h += '<button type="button" class="vote' + (voted ? ' voted' : '') + '" data-vote="' + U.esc(r.id) + '">' +
       VOTE_SVG + '공감 <b>' + (r.votes_count || 0) + '</b></button>';
-    h += '<span class="dot"></span><span class="mt">' + U.esc(U.mmdd(r.submitted_at)) + ' 접수</span>';
+    h += '<span class="dot"></span><span class="mt">' + U.esc(U.mmdd(shownAt(r))) +
+      (talk ? ' 대화' : ' 접수') + '</span>';
     if (r.status === 'completed' && r.completed_at) {
       var d = U.days(r.submitted_at, r.completed_at);
       if (d > 0) h += '<span class="dot"></span><span class="mt">' + d + '일 소요</span>';
@@ -146,6 +163,43 @@
     if (r.ticket_no) h += '<span class="num">' + U.esc(r.ticket_no) + '</span>';
     h += '</div></article>';
     return h;
+  }
+
+  /* 상세 시트 — 카드를 누르면 펼쳐지는 읽기 화면(의견 라벨은 카톡 건이면 '논의 상세') */
+  function detailSheet(r) {
+    if (!r) return;
+    var st = C.STATUS[r.status] || { label: r.status || '접수', cls: 'b-new' };
+    var talk = isTalk(r);
+    var photos = Array.isArray(r.photo_urls) ? r.photo_urls : [];
+    var h = '<button class="x" data-close="1" aria-label="닫기">✕</button>' +
+      '<div class="dtop"><span class="badge ' + st.cls + '">' + U.esc(st.label) + '</span>' +
+      (r.author_label ? '<span class="who">' + U.esc(r.author_label) + '</span>' : '') +
+      '<span class="dcat">' + U.esc(r.category || '기타') +
+      (r.location_type && r.location_type !== 'common' ? ' · ' + U.esc(locLabel(r.location_type)) : '') +
+      '</span></div>' +
+      '<h3 class="dtitle">' + U.esc(r.title) + '</h3>' +
+      '<div class="dmeta"><span>' + U.esc(U.mmdd(shownAt(r))) + (talk ? ' 대화' : ' 접수') + '</span>' +
+      (r.agenda_at && r.submitted_at && U.mmdd(r.agenda_at) !== U.mmdd(r.submitted_at)
+        ? '<span class="sub2">카톡 최초 제기 ' + U.esc(U.mmdd(r.submitted_at)) + '</span>' : '') +
+      (r.ticket_no ? '<span class="num">' + U.esc(r.ticket_no) + '</span>' : '') + '</div>';
+    if (r.content) h += '<p class="dbody">' + U.esc(r.content) + '</p>';
+    if (photos.length) {
+      h += '<div class="dphotos">';
+      photos.slice(0, 3).forEach(function (u) {
+        h += '<img src="' + U.esc(u) + '" alt="첨부 사진" loading="lazy" decoding="async" data-dimg="' + U.esc(u) + '">';
+      });
+      h += '</div>';
+    }
+    if (r.public_reply) {
+      h += '<div class="dsect' + (talk ? ' talk' : '') + '"><div class="dh">' +
+        (talk ? '논의 상세' : '관리사무소 의견') + '</div>' +
+        '<p>' + U.esc(r.public_reply) + '</p></div>';
+    }
+    h += '<div class="sheet-acts"><button type="button" class="btn-line" data-close="1">닫기</button></div>';
+    var el = sheet(h);
+    U.$$('[data-dimg]', el).forEach(function (img) {
+      img.addEventListener('click', function () { lightbox(img.getAttribute('data-dimg')); });
+    });
   }
 
   function skeletons(n) {
@@ -261,16 +315,18 @@
   }
 
   function updateKpi() {
-    var t = U.$('#kpi-total'), o = U.$('#kpi-open'), d = U.$('#kpi-done'), sub = U.$('#kpi-sub');
+    var t = U.$('#kpi-total'), o = U.$('#kpi-open'), d = U.$('#kpi-done'), k = U.$('#kpi-talk'), sub = U.$('#kpi-sub');
     function put(el, n) {
       if (!el) return;
       el.innerHTML = (n == null ? '–' : n) + '<i>건</i>';
     }
     // 과거 카톡 민원까지 쌓였으므로 KPI는 전체 누적 기준 + 이번 달 접수는 아래에 작게 표시
+    // ('대화 분석'은 처리중·완료와 섞지 않고 별도 칸으로 센다)
     A.kpiCounts(U.monthStartIso()).then(function (c) {
       put(t, c.total);
       put(o, c.open);
       put(d, c.done);
+      put(k, c.talk);
       if (sub) sub.textContent = '이번 달 ' + (c.month == null ? '–' : c.month) + '건';
     });
   }
@@ -311,7 +367,15 @@
       var btn = e.target.closest ? e.target.closest('[data-vote]') : null;
       if (btn) {
         onVote(btn.getAttribute('data-vote'), btn);
+        return;
       }
+      if (e.target.closest && e.target.closest('img[data-img]')) return;  // 사진은 확대 보기
+      var card = e.target.closest ? e.target.closest('.card') : null;
+      if (!card) return;
+      var id = card.getAttribute('data-id');
+      var row = null;
+      S.rows.forEach(function (r) { if (r.id === id) row = r; });
+      detailSheet(row);
     });
   }
 
@@ -799,6 +863,6 @@
   K.ui = {
     init: init, showForm: showForm, showList: showList, loadList: loadList,
     sheet: sheet, closeSheet: closeSheet, toast: U.toast, lightbox: lightbox,
-    cardHtml: cardHtml, state: S
+    cardHtml: cardHtml, detailSheet: detailSheet, state: S
   };
 })();

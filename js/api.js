@@ -1,11 +1,13 @@
-/* 칸소리 민원 창구 — api.js (v: 20261212f)
-   Supabase REST(anon 키 전용) + 관리자 RPC. 모든 요청에 10초 AbortController 타임아웃. */
+/* 칸소리 민원 창구 — api.js (v: 20261213b)
+   Supabase REST(anon 키 전용) + 관리자 RPC. 모든 요청에 10초 AbortController 타임아웃.
+   v20261213a: 공개 목록에 source 를 함께 받아 카톡 '대화 분석' 건의 표기를 구분한다.
+   v20261213b: '전체' 목록·KPI에서는 '대화 분석' 건을 빼고, 칩을 고를 때만 따로 본다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util;
   var VIEW = '/rest/v1/public_complaints';
-  var PUBLIC_FIELDS = 'id,ticket_no,category,location_type,location_detail,title,content,photo_urls,status,' +
-    'public_reply,votes_count,submitted_at,forwarded_at,completed_at';
+  var PUBLIC_FIELDS = 'id,ticket_no,source,category,location_type,location_detail,title,content,photo_urls,status,' +
+    'public_reply,votes_count,submitted_at,agenda_at,author_label,forwarded_at,completed_at';
 
   function baseHeaders(extra) {
     var h = {
@@ -55,8 +57,11 @@
     if (f.category && f.category !== 'all') p.category = 'eq.' + f.category;
     if (f.status && f.status !== 'all') {
       p.status = f.status === 'open' ? 'in.(received,reviewing,working)' : 'eq.' + f.status;
+    } else {
+      // 기본(전체) 목록과 KPI에서는 카톡 '대화 분석' 건을 숨긴다 — '대화 분석' 칩을 고를 때만 보인다
+      p.status = 'not.eq.' + C.ANALYSIS_STATUS;
     }
-    if (f.since) p.submitted_at = 'gte.' + f.since;
+    if (f.since) p.sort_at = 'gte.' + f.since;  // 안건접수 시각 우선(승격된 건은 이번 달 접수로 센다)
     if (f.ids && f.ids.length) p.id = 'in.(' + f.ids.join(',') + ')';
     if (f.q) p.or = '(title.ilike.*' + f.q + '*,content.ilike.*' + f.q + '*)';
     return p;
@@ -67,7 +72,7 @@
     var p = filterParams(f);
     p.limit = String(f.limit || C.PAGE_SIZE);
     p.offset = String(f.offset || 0);
-    p.order = f.sort === 'votes' ? 'votes_count.desc,submitted_at.desc' : 'submitted_at.desc';
+    p.order = f.sort === 'votes' ? 'votes_count.desc,sort_at.desc' : 'sort_at.desc';
     return req(VIEW + '?' + qs(p)).then(function (r) {
       if (r.ok && Array.isArray(r.data)) return r.data;
       if (!r.ok) throw r;
@@ -94,16 +99,17 @@
     }).catch(function () { return null; });
   }
 
-  // 상단 KPI: 전체 접수 / 처리중 / 완료 / 이번 달 접수 (작은 요청 4개를 동시에)
+  // 상단 KPI: 전체 접수 / 처리중 / 완료 / 대화 분석 (+ 이번 달 접수) — 작은 요청 5개를 동시에
   function kpiCounts(since) {
     return Promise.all([
       countPublic({}),
       countPublic({ status: 'open' }),
       countPublic({ status: 'completed' }),
+      countPublic({ status: C.ANALYSIS_STATUS }),
       since ? countPublic({ since: since }) : Promise.resolve(null)
     ]).then(function (a) {
-      return { total: a[0], open: a[1], done: a[2], month: a[3] };
-    }).catch(function () { return { total: null, open: null, done: null, month: null }; });
+      return { total: a[0], open: a[1], done: a[2], talk: a[3], month: a[4] };
+    }).catch(function () { return { total: null, open: null, done: null, talk: null, month: null }; });
   }
 
   function getTicket(id) {
@@ -197,6 +203,9 @@
         return rpc('admin_set_duplicate', {
           p_token: token, p_id: id, p_parent_id: parentId || null
         });
+      },
+      promote: function (token, id) {
+        return rpc('admin_promote_agenda', { p_token: token, p_id: id });
       },
       update: function (token, id, status, reply, memo) {
         return rpc('admin_update_complaint', {
