@@ -32,9 +32,10 @@
                  '일괄등록' 탭이 보이지 않는다.
      v20261213h: 임원 '일괄등록' 탭 실제 동작(카톡 .txt 파싱·미리보기·일괄 저장), 통계 탭 현황 다운로드
                  (엑셀·11월 양식 PDF 미리보기·인쇄), 입주민 빈 목록 '대화 분석' 안내.
-     v20261213i: 나이 드신 입주민도 읽기 쉽게 전체 글자 크기 1px 상향(줄높이는 비례 유지, 인쇄 PDF pt는 그대로). -->
+     v20261213j: 전체 글자 크기를 한 번 더 1px 상향, 상단 헤더 타이틀은 2px 상향(18px). 타이틀이 한 줄에
+                 들어가지 않는 폭에서는 헤더 아이콘 자리를 제목에 넘긴다. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/app.css?v=20261213i">
+<link rel="stylesheet" href="css/app.css?v=20261213j">
 </head>
 <body>
 <div class="app" id="app">
@@ -93,7 +94,7 @@
       <div class="list" id="list"></div>
       <p class="empty" id="list-empty" hidden></p>
       <div class="list-more" id="list-more" hidden><button class="btn-more" id="btn-more">더 보기</button></div>
-      <p class="empty" id="list-foot" style="padding:16px 24px 0;font-size:10.5px;color:#A9B0BA">
+      <p class="empty" id="list-foot" style="padding:16px 24px 0;font-size:11.5px;color:#A9B0BA">
         동·호수는 게시되지 않고 관리사무소 전달용으로만 쓰입니다
       </p>
     </main>
@@ -347,17 +348,17 @@
   <div class="pv-zoomtip" id="pv-hint">화면을 누르면 확대</div>
 </div>
 
-<script src="js/config.js?v=20261213i" defer></script>
-<script src="js/util.js?v=20261213i" defer></script>
-<script src="js/storage.js?v=20261213i" defer></script>
-<script src="js/api.js?v=20261213i" defer></script>
-<script src="js/image.js?v=20261213i" defer></script>
-<script src="js/ui.js?v=20261213i" defer></script>
-<script src="js/pwa.js?v=20261213i" defer></script>
-<script src="js/admin.js?v=20261213i" defer></script>
-<script src="js/kakao.js?v=20261213i" defer></script>
-<script src="js/xlsx.js?v=20261213i" defer></script>
-<script src="js/pdf.js?v=20261213i" defer></script>
-<script src="js/app.js?v=20261213i" defer></script>
+<script src="js/config.js?v=20261213j" defer></script>
+<script src="js/util.js?v=20261213j" defer></script>
+<script src="js/storage.js?v=20261213j" defer></script>
+<script src="js/api.js?v=20261213j" defer></script>
+<script src="js/image.js?v=20261213j" defer></script>
+<script src="js/ui.js?v=20261213j" defer></script>
+<script src="js/pwa.js?v=20261213j" defer></script>
+<script src="js/admin.js?v=20261213j" defer></script>
+<script src="js/kakao.js?v=20261213j" defer></script>
+<script src="js/xlsx.js?v=20261213j" defer></script>
+<script src="js/pdf.js?v=20261213j" defer></script>
+<script src="js/app.js?v=20261213j" defer></script>
 </body>
 </html>
