@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261213e)
+/* 칸소리 민원 창구 — admin.js (v: 20261213g)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐).
    v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터.
@@ -8,7 +8,9 @@
    v20261213c: 상단 요약 칸(전체 접수·중복·고유 민원·처리중·완료·대화 분석)을 필터 버튼으로 만든다.
                칸을 누르면 그 칸의 상태·중복 기준으로 목록이 바뀌고, 아래 칸을 눌러도 요약 칸이 따라 켜진다.
    v20261213e: 요약 '처리중' 칸 = 미완료 전체(open·중복 제외) — 칸의 숫자(open_unique)와
-               목록 총건수가 같아진다. 아래 '처리중' 칸(working)을 직접 누르면 그 칸만 켜진다. */
+               목록 총건수가 같아진다. 아래 '처리중' 칸(working)을 직접 누르면 그 칸만 켜진다.
+   v20261213g: 카톡 등록(일괄등록) 기능·안내는 임원(staff) 전용 — 관리사무소(office) 화면에서는
+               통계 하단 안내 카드도, '일괄등록' 탭·그 내용도 렌더링하지 않는다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -104,6 +106,8 @@
     el('adm-sub').textContent = ST.role === 'staff' ? '민원 처리 · 통계 · 일괄등록(준비 중)' : '민원 상태 변경과 회신 작성';
     el('adm-role-pill').textContent = C.ROLES[ST.role] || '관리자';
     el('adm-tab-b-btn').hidden = ST.role !== 'staff';
+    // 카톡 등록(일괄등록)은 임원 전용 — 관리사무소는 탭 내용도 화면에 두지 않는다
+    el('adm-tab-b').hidden = true;
     if (ST.role === 'office' && (ST.tab === 'b' || ST.status === C.ANALYSIS_STATUS)) {
       if (ST.tab === 'b') ST.tab = 'q';
       ST.status = 'all';
@@ -120,7 +124,7 @@
     });
     el('adm-tab-q').hidden = ST.tab !== 'q';
     el('adm-tab-s').hidden = ST.tab !== 's';
-    el('adm-tab-b').hidden = ST.tab !== 'b';
+    el('adm-tab-b').hidden = ST.role !== 'staff' || ST.tab !== 'b';
     if (ST.tab === 's') loadStats();
   }
 
@@ -873,7 +877,9 @@
       '</div>' +
       (ST.role === 'staff'
         ? '<p class="cnote">대화 분석은 카톡 단체방 취합 건이라 처리중·완료에 넣지 않았습니다</p>' : '') + '</div>' +
-      '<div class="soon"><b>카톡 일괄등록 — 준비 중</b><p>카카오톡 대화 내보내기(.txt)를 올리면 민원을 자동으로 뽑아 검토 후 일괄 등록하는 기능입니다.</p></div>' +
+      // 카톡 등록(일괄등록) 안내는 임원 화면에만 — 관리사무소 통계에는 넣지 않는다
+      (ST.role === 'staff'
+        ? '<div class="soon"><b>카톡 일괄등록 — 준비 중</b><p>카카오톡 대화 내보내기(.txt)를 올리면 민원을 자동으로 뽑아 검토 후 일괄 등록하는 기능입니다.</p></div>' : '') +
       '</div>';
   }
 
