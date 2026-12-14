@@ -233,7 +233,7 @@
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload || {}),
-      timeout: 45000
+      timeout: 60000
     }).then(function (r) {
       var d = r.data || {};
       if (r.ok && d && d.ok && d.data) return { ok: true, data: d.data };

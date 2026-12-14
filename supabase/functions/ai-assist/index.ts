@@ -19,7 +19,7 @@ const LIMIT = {
   existing: 40,
   existingTitle: 120,
   payloadBytes: 32 * 1024,
-  attemptTotalMs: 32000
+  attemptTotalMs: 42000
 };
 
 const CATEGORIES = ['주차·차량', '시설·승강기', '청소·조경', '보안·출입', '기타'];
@@ -92,20 +92,28 @@ function rateLimited(key: string): boolean {
 /* ── Gemini 호출 ─────────────────────────────────────────────── */
 type GeminiErr = { kind: 'quota' | 'no_key' | 'timeout' | 'upstream' | 'bad_output'; detail?: string };
 
-const ATTEMPTS: { model: string; wait: number; ms: number }[] = [
-  { model: 'gemini-3.5-flash-lite', wait: 0, ms: 11000 },
-  { model: 'gemini-3.5-flash-lite', wait: 500, ms: 11000 },   // 잠깐 쉬었다 한 번 더(수요 급증이 순간적인 경우가 많다)
-  { model: 'gemini-3.5-flash', wait: 0, ms: 9000 }
+/* 시도 순서 — 2026-12-15 실측: 3.5-flash 계열은 수요 급증으로 503 이 잦고(같은 순간에도 flash-lite 는 통과),
+   flash-lite 가 잠깐 503 을 돌려줄 때가 있어 짧게 쉬었다 다시 부르고, 다른 세대(3.1-flash-lite-preview)도 한 번 섮는다.
+   전체 시도는 deadline(42초) 안에서만 — 화면은 그보다 짧게 기다린다. */
+const ATTEMPTS: { model: string; wait: number }[] = [
+  { model: 'gemini-3.5-flash-lite', wait: 0 },
+  { model: 'gemini-3.5-flash-lite', wait: 600 },
+  { model: 'gemini-3.1-flash-lite-preview', wait: 0 },
+  { model: 'gemini-3.5-flash-lite', wait: 1200 }
 ];
 
 async function callGemini(key: string, system: string, prompt: string, schema: unknown, maxTokens: number) {
   const notes: string[] = [];
   let kind: GeminiErr['kind'] = 'upstream';
   let lastModel = ATTEMPTS[0].model;
+  const deadline = Date.now() + LIMIT.attemptTotalMs;
 
   for (const at of ATTEMPTS) {
     lastModel = at.model;
     if (at.wait) await new Promise((r) => setTimeout(r, at.wait));
+    const left = deadline - Date.now();
+    if (left < 3000) { notes.push('deadline'); break; }
+    const ms = Math.min(13000, left);
     let res: Response;
     try {
       res = await fetch(GEMINI(at.model), {
@@ -121,7 +129,7 @@ async function callGemini(key: string, system: string, prompt: string, schema: u
             responseSchema: schema
           }
         }),
-        signal: AbortSignal.timeout(at.ms)
+        signal: AbortSignal.timeout(ms)
       });
     } catch (e) {
       const name = (e as Error)?.name || '';
@@ -319,7 +327,7 @@ async function officeReply(key: string, p: { title: string; body: string; catego
 
 /* ── 엔트리 ─────────────────────────────────────────────────── */
 Deno.serve(async (req: Request) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { status: 204, headers: CORS });
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (req.method !== 'POST') return fail('method', 'POST 로 불러 주세요', 405);
 
   const key = Deno.env.get('GEMINI_API_KEY') || '';

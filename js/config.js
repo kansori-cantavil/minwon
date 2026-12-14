@@ -1,7 +1,7 @@
-/* 칸소리 민원 창구 — config.js (v: 20261215a) */
+/* 칸소리 민원 창구 — config.js (v: 20261215b) */
 (function () {
   var C = {
-    VERSION: '20261215a',
+    VERSION: '20261215b',
     SUPABASE_URL: 'https://oyejvhjhnvtsqdyzgduw.supabase.co',
     SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im95ZWp2aGpobnZ0c3FkeXpnZHV3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5ODg4NzEsImV4cCI6MjExMjU2NDg3MX0.CiehEx8umctPuK3J-pl4DoLeszrbwLLNWmwn0Vo28N4',
     BUCKET: 'complaint-photos',
