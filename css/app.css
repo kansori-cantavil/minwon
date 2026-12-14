@@ -366,6 +366,15 @@ textarea.inp{height:104px;padding:9px 11px;font-size:18px;font-weight:500;line-h
 .btn-line{background:#F0F3F7;border:1px solid #E4E9F0;color:#515863}
 .btn-solid{background:linear-gradient(180deg,var(--cta-1),var(--cta-2));color:var(--cta-ink);
            border:1px solid #1D3352;box-shadow:0 6px 14px rgba(40,71,112,.24)}
+/* 민원 삭제(임원 전용) — 빨간 계열, 확인 시트를 거쳐야 실행된다 */
+.btn-danger{background:linear-gradient(180deg,#B4554B,#93413A);color:#fff;
+            border:1px solid #7C362F;box-shadow:0 6px 14px rgba(147,65,58,.22)}
+.btn-danger:disabled{opacity:.55;box-shadow:none}
+.delbtn{width:100%;height:44px;margin-top:9px;border-radius:11px;font-size:15px;font-weight:700;
+        display:flex;align-items:center;justify-content:center;gap:6px}
+.dnote.delnote{margin:7px 2px 0;color:#9A6459;font-weight:600}
+.delinfo{margin:2px 0 0;padding:9px 11px;border-radius:10px;background:#FAF3F1;border:1px solid #EFDFDB;
+         font-size:12.5px;line-height:1.5;color:#7C4E45;font-weight:600}
 .done-card{text-align:center;padding:8px 0 2px}
 .done-card .ic{width:54px;height:54px;border-radius:50%;background:var(--green-bg);color:var(--green);
                display:flex;align-items:center;justify-content:center;margin:0 auto 10px}

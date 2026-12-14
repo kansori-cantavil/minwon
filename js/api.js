@@ -1,9 +1,10 @@
-/* 칸소리 민원 창구 — api.js (v: 20261214a)
+/* 칸소리 민원 창구 — api.js (v: 20261214b)
    Supabase REST(anon 키 전용) + 관리자 RPC. 모든 요청에 10초 AbortController 타임아웃.
    v20261213a: 공개 목록에 source 를 함께 받아 카톡 '대화 분석' 건의 표기를 구분한다.
    v20261213b: '전체' 목록·KPI에서는 '대화 분석' 건을 빼고, 칩을 고를 때만 따로 본다.
    v20261214a: 상단 KPI 를 count 요청 5개 → 상태 목록 1개로 바꿔 한 번에 센다(목록과 같은 시점·같은 필터).
-               응답 헤더를 못 읽거나 1,000건 상한에 걸리면 예전 count 방식으로 되돌아간다. */
+               응답 헤더를 못 읽거나 1,000건 상한에 걸리면 예전 count 방식으로 되돌아간다.
+   v20261214b: 임원(staff) 전용 민원 삭제 RPC admin_delete_complaint 연결. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util;
@@ -262,6 +263,10 @@
       },
       changePw: function (token, cur, next) {
         return rpc('admin_change_password', { p_token: token, p_current: cur, p_new: next });
+      },
+      // 민원 삭제 — staff 전용 RPC (공감·로그·중복 참조·첨부 사진까지 서버에서 정리)
+      remove: function (token, id) {
+        return rpc('admin_delete_complaint', { p_token: token, p_id: id });
       }
     }
   };

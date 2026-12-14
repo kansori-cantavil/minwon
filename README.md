@@ -45,6 +45,10 @@ js/app.js             진입점
 카톡 등록(일괄등록)은 **칸소리 임원(staff) 모드 전용**입니다 — 관리사무소(office) 화면에는 탭도 통계 안내도 나오지 않습니다(v20261213h).
 서버 RPC는 `admin_bulk_import_kakao`(staff 전용, `status='대화 분석'`·`source='kakao'`·`is_public=true`)와
 `admin_export_complaints`(동·호수 제외, office는 `대화 분석` 제외)이며 `scripts/bulk_export_migration.sql`에 있습니다.
+민원 삭제는 **칸소리 임원(staff) 모드 전용**입니다 — 관리 시트 아래 `민원 삭제`(빨간색) → 번호·제목을 보여 주는
+확인 시트를 거쳐야 실행되고, 서버 RPC `admin_delete_complaint`가 `staff` 세션만 받습니다(office·anon 거부).
+삭제 시 공감·처리 기록·다른 민원의 중복 참조(대표 연결만 해제, 민원은 남김)·첨부 사진까지 함께 정리합니다
+(`scripts/admin_delete_migration.sql`, v20261214b).
 
 ## 보안 원칙
 

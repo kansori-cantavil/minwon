@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261214a)
+/* 칸소리 민원 창구 — admin.js (v: 20261214b)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐).
    v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터.
@@ -15,7 +15,9 @@
                (통계) 현황 다운로드 — 현재 조회 기준으로 엑셀(.xlsx)·11월 양식 PDF(미리보기·인쇄).
    v20261214a: 상태 변경·안건접수·일괄등록 뒤에 입주민 화면(목록·상단 KPI)을 미리 새로 고치고,
                '나가기'로 돌아올 때 항상 최신으로 맞춘다 — 예전에는 나갈 때 목록을 다시 읽지 않아
-               상단 숫자와 목록이 서로 다른 시점에 멈춰 있었다. */
+               상단 숫자와 목록이 서로 다른 시점에 멈춰 있었다.
+   v20261214b: 관리 시트에 임원(staff) 전용 '민원 삭제' — 확인 시트(민원번호·제목)를 거쳐 삭제하고
+               목록·요약·입주민 화면을 바로 맞춘다. 관리사무소(office) 화면에는 만들지 않는다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -406,13 +408,7 @@
       ST.offset += rows.length;
       ST.done = rows.length < 30;
       renderRows(!reset, rows);
-      var noReply = ST.rows.filter(function (x) {
-        return !x.public_reply && x.status !== 'completed' && x.status !== 'rejected' &&
-          x.status !== C.ANALYSIS_STATUS;
-      }).length;
-      var dupNote = ST.dup === 'dup' ? '중복만 ' : ST.dup === 'unique' ? '고유만 ' : '';
-      el('adm-count').textContent = dupNote + '전체 ' + ST.total + '건 · 불러온 ' + ST.rows.length + '건';
-      el('adm-count2').textContent = '회신 대기 ' + noReply + '건 · 저장하면 입주민 화면에 바로 반영됩니다';
+      updateCounts();
       if (more) more.hidden = ST.done || !ST.rows.length;
       if (btn) { btn.disabled = false; btn.textContent = '더 보기'; }
     }).catch(function () {
@@ -423,6 +419,17 @@
       U.toast('목록을 불러오지 못했어요');
       if (btn) { btn.disabled = false; btn.textContent = '다시 시도'; }
     });
+  }
+
+  // 목록 건수 줄 — 목록을 새로 읽을 때와 카드를 지웠을 때 같이 쓴다
+  function updateCounts() {
+    var noReply = ST.rows.filter(function (x) {
+      return !x.public_reply && x.status !== 'completed' && x.status !== 'rejected' &&
+        x.status !== C.ANALYSIS_STATUS;
+    }).length;
+    var dupNote = ST.dup === 'dup' ? '중복만 ' : ST.dup === 'unique' ? '고유만 ' : '';
+    el('adm-count').textContent = dupNote + '전체 ' + ST.total + '건 · 불러온 ' + ST.rows.length + '건';
+    el('adm-count2').textContent = '회신 대기 ' + noReply + '건 · 저장하면 입주민 화면에 바로 반영됩니다';
   }
 
   function save(card, btn) {
@@ -631,6 +638,8 @@
     var st = C.STATUS[r.status] || { label: r.status, cls: 'b-new' };
     var talk = r.status === C.ANALYSIS_STATUS;
     var canPromote = talk && ST.role === 'staff';
+    // 민원 삭제는 칸소리 임원(staff) 전용 — 관리사무소(office)·입주민 화면에는 만들지 않는다
+    var canDelete = ST.role === 'staff';
     var photos = Array.isArray(r.photo_urls) ? r.photo_urls : [];
     var h = '<button class="x" data-close="1" aria-label="닫기">✕</button>' +
       '<div class="dtop"><span class="badge ' + st.cls + '">' + U.esc(st.label) + '</span>' +
@@ -663,6 +672,15 @@
     h += '<div class="sheet-acts"><button type="button" class="btn-line" data-close="1">닫기</button>' +
       (canPromote ? '<button type="button" class="btn-solid" data-promote="' + U.esc(r.id) + '">안건접수</button>' : '') +
       '</div>';
+    if (canDelete) {
+      h += '<button type="button" class="btn-danger delbtn" data-del="' + U.esc(r.id) + '">' +
+        '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+        'stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M10 11v6M14 11v6"/>' +
+        '<path d="M6 7l1 12.2c.06.9.8 1.8 1.7 1.8h6.6c.9 0 1.64-.9 1.7-1.8L18 7"/>' +
+        '<path d="M9 7V4.8c0-.5.4-.8.9-.8h4.2c.5 0 .9.3.9.8V7"/></svg>' +
+        '민원 삭제</button>' +
+        '<p class="dnote delnote">삭제는 되돌릴 수 없어요. 공감·처리 기록·첨부 사진도 함께 지워집니다.</p>';
+    }
     if (canPromote) {
       h += '<p class="dnote">안건접수하면 <b>접수</b> 상태로 바꿔 입주민 현황 맨 위에 「칸소리」 명의로 올립니다. ' +
         '공개 의견은 빈칸으로 시작하고, 지금까지의 카톡 논의는 내부 메모로 옮겨 둡니다.</p>';
@@ -673,6 +691,63 @@
     });
     var pbtn = U.$('[data-promote]', el);
     if (pbtn) pbtn.addEventListener('click', function () { confirmPromote(pbtn.getAttribute('data-promote')); });
+    var dbtn = U.$('[data-del]', el);
+    if (dbtn) dbtn.addEventListener('click', function () { confirmDelete(dbtn.getAttribute('data-del')); });
+  }
+
+  /* ───── 민원 삭제 (임원 전용) — 확인 후 삭제 ───────────── */
+  function confirmDelete(id) {
+    var r = rowById(id);
+    if (!r) return;
+    if (ST.role !== 'staff') { U.toast('칸소리 임원 모드에서만 삭제할 수 있어요', 2600); return; }
+    var el = K.ui.sheet('<button class="x" data-close="1" aria-label="닫기">✕</button>' +
+      '<h3>민원을 삭제할까요?</h3>' +
+      '<p class="sub">' + (r.ticket_no ? '<b>' + U.esc(r.ticket_no) + '</b> ' : '') +
+      U.esc(r.title) + '<br>입주민 현황에서도 사라지며, <b>되돌릴 수 없습니다</b>.</p>' +
+      '<div class="delinfo">공감 ' + (r.votes_count || 0) + '표 · 첨부 사진 ' +
+      (Array.isArray(r.photo_urls) ? r.photo_urls.length : 0) + '장 · 처리 기록도 함께 지워집니다</div>' +
+      '<div class="sheet-acts"><button type="button" class="btn-line" data-back="' + U.esc(r.id) + '">취소</button>' +
+      '<button type="button" class="btn-danger" data-ok>삭제</button></div>');
+    var back = U.$('[data-back]', el);
+    if (back) back.addEventListener('click', function () { openManageSheet(back.getAttribute('data-back')); });
+    var ok = U.$('[data-ok]', el);
+    if (ok) ok.addEventListener('click', function () { removeComplaint(id, ok); });
+  }
+
+  function removeComplaint(id, btn) {
+    if (!ST.token) { showLogin(); return; }
+    var label = btn.innerHTML;
+    btn.disabled = true;
+    btn.textContent = '삭제 중…';
+    A.admin.remove(ST.token, id).then(function (r) {
+      var d = r.data || {};
+      if (r.ok && d.ok) {
+        var del = d.deleted || {};
+        K.ui.closeSheet();
+        // 목록에서 즉시 빼고, 요약 칸·입주민 현황판도 바로 맞춘다
+        ST.rows = ST.rows.filter(function (x) { return x.id !== id; });
+        ST.total = Math.max(0, (ST.total || 0) - 1);
+        ST.offset = Math.max(0, ST.offset - 1);
+        renderRows(false, ST.rows);
+        updateCounts();
+        loadSummary();
+        refreshPublic();
+        U.toast((del.ticket_no ? del.ticket_no + ' ' : '') + '민원을 삭제했어요', 2800);
+        if (!ST.rows.length && !ST.done) loadList(false);   // 지운 카드가 마지막이면 다음 장을 이어서
+        return;
+      }
+      btn.disabled = false;
+      btn.innerHTML = label;
+      var code = d.error || 'error';
+      if (code === 'unauthorized') { K.session.del('km_adm_token'); K.ui.closeSheet(); showLogin(); return; }
+      if (code === 'forbidden') U.toast('칸소리 임원 모드에서만 삭제할 수 있어요', 2800);
+      else if (code === 'not_found') { K.ui.closeSheet(); U.toast('이미 삭제됐거나 찾을 수 없는 민원이에요', 2800); loadList(true); loadSummary(); refreshPublic(); }
+      else U.toast('삭제하지 못했어요. 다시 시도해 주세요', 2800);
+    }).catch(function () {
+      btn.disabled = false;
+      btn.innerHTML = label;
+      U.toast('삭제하지 못했어요. 네트워크를 확인해 주세요', 2800);
+    });
   }
 
   function confirmPromote(id) {
