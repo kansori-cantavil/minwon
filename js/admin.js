@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261215a)
+/* 칸소리 민원 창구 — admin.js (v: 20261215c)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐).
    v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터.
@@ -20,7 +20,9 @@
                목록·요약·입주민 화면을 바로 맞춘다. 관리사무소(office) 화면에는 만들지 않는다.
    v20261214c: 삭제한 민원을 대표로 가리키던 다른 민원은 '중복' 표시를 즉시 푼다(서버에서 대표 연결 해제).
    v20261215a: 2단계 AI 회신 초안 — '관리소 회신' 칸 위 '✨ AI 회신 초안' 버튼. 지금 고른 상태
-               (검토중/처리중/처리완료/처리불가) 기준으로 초안을 회신 칸에 채우기만 하고 자동 저장은 하지 않는다. */
+               (검토중/처리중/처리완료/처리불가) 기준으로 초안을 회신 칸에 채우기만 하고 자동 저장은 하지 않는다.
+   v20261215c: 헤더 우측 '로그아웃' — 하단 로그아웃이 눈에 잘 띄지 않아 상단에도 둔다(로그인한 뒤에만 보임).
+               동작은 하단과 같은 logout() 하나를 함께 쓴다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -114,6 +116,7 @@
     el('adm-title').textContent = '관리 모드';
     el('adm-sub').textContent = '관리사무소 · 칸소리 임원 전용';
     el('btn-adm-pw').hidden = true;
+    el('btn-adm-logout').hidden = true;   // 로그인 전에는 상단 로그아웃이 의미가 없다
     var pw = el('adm-pw');
     if (pw) pw.value = '';
     setTimeout(function () { try { pw.focus(); } catch (e) {} }, 200);
@@ -123,6 +126,7 @@
     el('adm-login').hidden = true;
     el('adm-panel').hidden = false;
     el('btn-adm-pw').hidden = false;
+    el('btn-adm-logout').hidden = false;
     el('adm-title').textContent = ST.role === 'staff' ? '칸소리 임원 모드' : '관리사무소 모드';
     el('adm-sub').textContent = ST.role === 'staff' ? '민원 처리 · 통계 · 카톡 일괄등록' : '민원 상태 변경과 회신 작성';
     el('adm-role-pill').textContent = C.ROLES[ST.role] || '관리자';
@@ -1653,6 +1657,9 @@
       });
     }
     el('adm-logout').addEventListener('click', logout);
+    // v20261215c: 헤더 우측 로그아웃도 같은 동작(세션 삭제 → 인증 화면 + 안내 토스트)
+    var topLogout = el('btn-adm-logout');
+    if (topLogout) topLogout.addEventListener('click', logout);
     bindBulk();
     if (K.pdf && K.pdf.bind) K.pdf.bind();
     var dlq = el('adm-dl-quick');

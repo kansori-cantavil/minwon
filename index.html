@@ -41,9 +41,11 @@
      v20261214c: 삭제한 민원을 대표로 가리키던 다른 민원의 '중복' 표시를 목록에서도 바로 푼다.
      v20261215a: AI 도우미 1·2단계 — 접수 화면 '✨ AI로 제목·문장 다듬기'(분야·제목·다듬은 본문 제안 +
                  비슷한 기존 민원 안내), 관리 시트 '✨ AI 회신 초안'(고른 상태에 맞춰 회신 칸에 채움, 저장은 담당자 몫).
-     v20261215b: 캐시 갱신용 버전 상향(접수 화면 AI 버튼 요소 확인 순서만 보정). -->
+     v20261215b: 캐시 갱신용 버전 상향(접수 화면 AI 버튼 요소 확인 순서만 보정).
+     v20261215c: 관리자(관리사무소·임원) 헤더 우측에 '로그아웃' 버튼 — 하단 로그아웃이 눈에 잘 띄지
+                 않는다는 요청. 하단 링크는 그대로 두고 상단에서 바로 로그아웃한다(동작은 동일). -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/app.css?v=20261215b">
+<link rel="stylesheet" href="css/app.css?v=20261215c">
 </head>
 <body>
 <div class="app" id="app">
@@ -226,9 +228,16 @@
             <p id="adm-sub">관리사무소 · 칸소리 임원 전용</p>
           </div>
         </div>
+        <!-- v20261215c: 로그아웃 — 로그인한 뒤에만 보이고(비밀번호 변경과 같다), 누르면 하단 '로그아웃'과
+             같은 동작(세션 토큰 삭제 → 인증 화면)을 한다. 좁은 폭에서 셋이 한 줄에 들어가도록
+             '비밀번호 변경'은 아주 좁은 화면에서 열쇠 아이콘으로 줄어든다(css/app.css). -->
         <div class="hdr-act">
-          <button class="ghost" id="btn-adm-pw" hidden>비밀번호 변경</button>
+          <button class="ghost key" id="btn-adm-pw" hidden aria-label="비밀번호 변경" title="비밀번호 변경">
+            <svg class="ki" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.8" cy="15.8" r="3.7"/><path d="M10.6 13.4 20 4"/><path d="M16.5 7.5l2.6 2.6"/><path d="M14 10l1.9 1.9"/></svg>
+            <span class="kt">비밀번호 변경</span>
+          </button>
           <button class="ghost" id="btn-adm-exit">나가기</button>
+          <button class="ghost" id="btn-adm-logout" hidden>로그아웃</button>
         </div>
       </div>
     </header>
@@ -363,17 +372,17 @@
   <div class="pv-zoomtip" id="pv-hint">화면을 누르면 확대</div>
 </div>
 
-<script src="js/config.js?v=20261215b" defer></script>
-<script src="js/util.js?v=20261215b" defer></script>
-<script src="js/storage.js?v=20261215b" defer></script>
-<script src="js/api.js?v=20261215b" defer></script>
-<script src="js/image.js?v=20261215b" defer></script>
-<script src="js/ui.js?v=20261215b" defer></script>
-<script src="js/pwa.js?v=20261215b" defer></script>
-<script src="js/admin.js?v=20261215b" defer></script>
-<script src="js/kakao.js?v=20261215b" defer></script>
-<script src="js/xlsx.js?v=20261215b" defer></script>
-<script src="js/pdf.js?v=20261215b" defer></script>
-<script src="js/app.js?v=20261215b" defer></script>
+<script src="js/config.js?v=20261215c" defer></script>
+<script src="js/util.js?v=20261215c" defer></script>
+<script src="js/storage.js?v=20261215c" defer></script>
+<script src="js/api.js?v=20261215c" defer></script>
+<script src="js/image.js?v=20261215c" defer></script>
+<script src="js/ui.js?v=20261215c" defer></script>
+<script src="js/pwa.js?v=20261215c" defer></script>
+<script src="js/admin.js?v=20261215c" defer></script>
+<script src="js/kakao.js?v=20261215c" defer></script>
+<script src="js/xlsx.js?v=20261215c" defer></script>
+<script src="js/pdf.js?v=20261215c" defer></script>
+<script src="js/app.js?v=20261215c" defer></script>
 </body>
 </html>
