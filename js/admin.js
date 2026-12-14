@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261214b)
+/* 칸소리 민원 창구 — admin.js (v: 20261214c)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐).
    v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터.
@@ -17,7 +17,8 @@
                '나가기'로 돌아올 때 항상 최신으로 맞춘다 — 예전에는 나갈 때 목록을 다시 읽지 않아
                상단 숫자와 목록이 서로 다른 시점에 멈춰 있었다.
    v20261214b: 관리 시트에 임원(staff) 전용 '민원 삭제' — 확인 시트(민원번호·제목)를 거쳐 삭제하고
-               목록·요약·입주민 화면을 바로 맞춘다. 관리사무소(office) 화면에는 만들지 않는다. */
+               목록·요약·입주민 화면을 바로 맞춘다. 관리사무소(office) 화면에는 만들지 않는다.
+   v20261214c: 삭제한 민원을 대표로 가리키던 다른 민원은 '중복' 표시를 즉시 푼다(서버에서 대표 연결 해제). */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -728,6 +729,15 @@
         ST.rows = ST.rows.filter(function (x) { return x.id !== id; });
         ST.total = Math.max(0, (ST.total || 0) - 1);
         ST.offset = Math.max(0, ST.offset - 1);
+        // 지운 민원을 대표로 가리키던 행은 '중복' 표시를 풀어 둔다(서버에서 대표 연결을 해제하므로)
+        // → 아래에서 목록을 다시 그리면 그 카드의 중복 줄·배지가 함께 사라진다
+        if (del.unlinked_duplicates) {
+          ST.rows.forEach(function (x) {
+            if (x.duplicate_of === id) {
+              x.duplicate_of = null; x.dup_ticket_no = null; x.dup_title = null;
+            }
+          });
+        }
         renderRows(false, ST.rows);
         updateCounts();
         loadSummary();
