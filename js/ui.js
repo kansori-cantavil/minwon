@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — ui.js (v: 20261214a)
+/* 칸소리 민원 창구 — ui.js (v: 20261215a)
    v20261213a: '대화 분석' 상태(카톡 단체방 대화 분석 건) — 상태 칩을 완료 오른쪽에 두고,
                카톡 건은 의견 라벨 '논의 상세', 날짜 표기 '대화'로 보여 준다. 탭하면 상세 시트.
    v20261213c: 상단 KPI 네 칸(전체 접수·처리중·완료·대화 분석)을 상태 필터 버튼으로 만든다.
@@ -12,7 +12,10 @@
                · updateKpi·loadList 를 함께 도는 refresh() 를 두고, 접수·상태 변경·관리자 나가기·
                  앱 복귀(visibilitychange/pageshow)·현황 탭 재탭에서 모두 부른다.
                · 접수 직후 새 카드를 목록 맨 위에 바로 그린다(낙관적 반영) — 민원번호 발급을 기다리지 않는다.
-               · 불러오는 중에 들어온 새로고침 요청을 버리지 않고, 끝난 뒤 다시 조회한다. */
+               · 불러오는 중에 들어온 새로고침 요청을 버리지 않고, 끝난 뒤 다시 조회한다.
+   v20261215a: 1단계 AI 접수 도우미 — '✨ AI로 제목·문장 다듬기' 버튼으로 분야·제목·다듬은 본문을 제안받아
+               카드로 보여 주고 '적용하기'로 반영한다(원문 유지·되돌리기 가능). 비슷한 기존 민원은
+               카드 아래에 안내만 하고 공감을 권한다(접수는 막지 않는다). 동·호수·연락처는 보내기 전에 가린다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -690,6 +693,189 @@
     }, 520);
   }
 
+  /* ───────────── 1단계 AI 접수 도우미 ─────────────
+     본문을 적고 버튼을 누르면 분야·제목·다듬은 본문을 카드로 제안한다.
+     적용은 입주민이 누를 때만 하고(원문 유지·되돌리기 가능), 비슷한 민원은 안내만 한다. */
+  var AI = { busy: false, data: null, applied: false, origin: null, byNo: {}, err: '' };
+
+  function aiBusy(on) {
+    AI.busy = on;
+    var b = U.$('#btn-ai');
+    if (!b) return;
+    b.disabled = on;
+    b.classList.toggle('busy', on);
+    var t = b.querySelector('.t b'), s = b.querySelector('.t .s');
+    if (t) t.textContent = on ? 'AI가 다듬는 중…' : 'AI로 제목·문장 다듬기';
+    if (s) s.textContent = on ? '3~5초만 기다려 주세요' : '쓴 내용을 정중한 문장으로 · 분야와 제목도 제안';
+  }
+
+  function aiReset() {
+    AI.data = null; AI.applied = false; AI.origin = null; AI.err = '';
+    var box = U.$('#ai-box');
+    if (box) box.innerHTML = '';
+  }
+
+  function aiFixCounters() {
+    var t = U.$('#f-title'), b = U.$('#f-body');
+    if (t) U.$('#f-title-cnt').textContent = t.value.length + ' / 40자';
+    if (b) U.$('#f-body-cnt').textContent = b.value.length + ' / 500자';
+  }
+
+  function aiCardLoad() {
+    var box = U.$('#ai-box');
+    if (!box) return;
+    box.innerHTML = '<div class="aicard load"><div class="aih"><span class="spk">✨</span>' +
+      '<b>AI가 문장을 다듬고 있어요</b></div>' +
+      '<div class="ailine"></div><div class="ailine short"></div>' +
+      '<p class="ainote">보통 3~5초 걸려요 · 동·호수·연락처는 AI 에 보내지 않고 가려서 보냅니다</p></div>';
+  }
+
+  function aiRender() {
+    var box = U.$('#ai-box');
+    if (!box) return;
+    if (AI.err) {
+      box.innerHTML = '<div class="aicard err"><div class="aih"><span class="spk">✨</span>' +
+        '<b>지금은 다듬지 못했어요</b></div><p class="ainote">' + U.esc(AI.err) + '</p>' +
+        '<button type="button" class="btn-line small" data-ai-retry>다시 시도</button></div>';
+      return;
+    }
+    var d = AI.data;
+    if (!d) { box.innerHTML = ''; return; }
+    var h = '<div class="aicard' + (AI.applied ? ' applied' : '') + '">' +
+      '<div class="aih"><span class="spk">✨</span><b>AI 제안</b>' +
+      '<span class="aihint">' + (AI.applied ? '적용했어요' : '적용은 직접 눌러 주세요') + '</span></div>';
+    if (d.category) {
+      h += '<div class="airow"><span class="k">분야</span><span class="v"><b class="aichip">' +
+        U.esc(d.category) + '</b></span></div>';
+    }
+    h += '<div class="airow"><span class="k">제목</span><span class="v">' + U.esc(d.title || '') + '</span></div>' +
+      '<div class="aibody">' + U.esc(d.polished_body || '') + '</div>';
+    h += '<div class="aiacts">' +
+      (AI.applied
+        ? '<button type="button" class="btn-line" data-ai-undo>원문으로 되돌리기</button>' +
+          '<button type="button" class="btn-line" data-ai-close>닫기</button>'
+        : '<button type="button" class="btn-line" data-ai-close>원문 유지</button>' +
+          '<button type="button" class="btn-solid" data-ai-apply>적용하기</button>') +
+      '</div></div>';
+
+    var sim = Array.isArray(d.similar_tickets) ? d.similar_tickets : [];
+    if (sim.length) {
+      h += '<div class="aidup"><div class="dh">' +
+        '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" ' +
+        'stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></svg>' +
+        '<b>비슷한 민원이 이미 있어요</b></div>' +
+        '<p class="ds">공감 +1 로 함께 힘을 보탤 수 있어요 · 새로 접수해도 괜찮아요</p>';
+      sim.forEach(function (s) {
+        var row = AI.byNo[s.ticket_no];
+        h += '<div class="dupitem"><div class="dt"><div class="n">' + U.esc(s.title || s.ticket_no) + '</div>' +
+          '<div class="m">' + (row ? '공감 ' + (row.votes_count || 0) + ' · ' : '') + U.esc(s.ticket_no) +
+          (s.reason ? ' · ' + U.esc(s.reason) : '') + '</div></div>' +
+          (row ? '<button type="button" class="plus" data-vote="' + U.esc(row.id) + '">' +
+            '<svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" ' +
+            'stroke-linecap="round"><path d="M12 6v12M6 12h12"/></svg>나도 +1</button>' : '') +
+          '</div>';
+      });
+      h += '</div>';
+    }
+    box.innerHTML = h;
+    U.$$('[data-vote]', box).forEach(function (b) {
+      b.addEventListener('click', function () { onVote(b.getAttribute('data-vote'), b); });
+    });
+  }
+
+  function runAI() {
+    var bodyEl = U.$('#f-body'), titleEl = U.$('#f-title');
+    var body = (bodyEl.value || '').trim();
+    if (!bodyEl) return;
+    if (body.length < 5) {
+      U.toast('먼저 민원 내용을 5자 이상 적어 주세요', 2600);
+      try { bodyEl.focus(); } catch (e) {}
+      return;
+    }
+    if (AI.busy) return;
+    aiBusy(true);
+    aiReset();
+    aiCardLoad();
+
+    // 진행 중인 기존 민원의 번호·분야·제목만 보낸다(동·호수·작성자 정보 없음)
+    A.listPublic({ status: 'open', limit: 40, offset: 0 }).catch(function () { return []; }).then(function (rows) {
+      AI.byNo = {};
+      var ex = [];
+      (rows || []).forEach(function (r) {
+        if (!r || !r.ticket_no || !r.title) return;
+        AI.byNo[r.ticket_no] = r;
+        ex.push({ ticket_no: r.ticket_no, title: r.title, category: r.category || '기타' });
+      });
+      return A.aiAssist({
+        mode: 'resident_assist',
+        body: A.maskPII(body),
+        title: A.maskPII((titleEl.value || '').trim()),
+        category: S.form.cat || '',
+        existing_complaints: ex.slice(0, 40)
+      });
+    }).then(function (res) {
+      aiBusy(false);
+      if (!res || !res.ok) {
+        AI.err = (res && res.message) || 'AI 에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+        aiRender();
+        return;
+      }
+      AI.data = res.data;
+      AI.origin = { cat: S.form.cat, title: titleEl.value, body: bodyEl.value };
+      AI.applied = false;
+      aiRender();
+    }).catch(function () {
+      aiBusy(false);
+      AI.err = 'AI 에 연결하지 못했어요. 네트워크를 확인해 주세요.';
+      aiRender();
+    });
+  }
+
+  function aiApply() {
+    var d = AI.data;
+    if (!d) return;
+    var t = U.$('#f-title'), b = U.$('#f-body');
+    if (!AI.origin) AI.origin = { cat: S.form.cat, title: t.value, body: b.value };
+    if (d.category && C.CATEGORIES.indexOf(d.category) !== -1) S.form.cat = d.category;
+    if (d.title) { t.value = d.title.slice(0, 40); t.classList.remove('err'); }
+    if (d.polished_body) { b.value = d.polished_body.slice(0, 500); b.classList.remove('err'); }
+    renderCats();
+    aiFixCounters();
+    AI.applied = true;
+    aiRender();
+    checkDup();
+    U.toast('AI 제안을 적용했어요 · 언제든 되돌릴 수 있어요', 2600);
+  }
+
+  function aiUndo() {
+    var o = AI.origin;
+    if (!o) return;
+    S.form.cat = o.cat || '';
+    U.$('#f-title').value = o.title || '';
+    U.$('#f-body').value = o.body || '';
+    renderCats();
+    aiFixCounters();
+    AI.applied = false;
+    aiRender();
+    checkDup();
+    U.toast('원문으로 되돌렸어요', 2200);
+  }
+
+  function bindAI() {
+    var btn = U.$('#btn-ai');
+    if (btn) btn.addEventListener('click', runAI);
+    var box = U.$('#ai-box');
+    if (!box) return;
+    box.addEventListener('click', function (e) {
+      var t = e.target;
+      if (!t || !t.closest) return;
+      if (t.closest('[data-ai-apply]')) { aiApply(); return; }
+      if (t.closest('[data-ai-undo]')) { aiUndo(); return; }
+      if (t.closest('[data-ai-close]')) { aiReset(); return; }
+      if (t.closest('[data-ai-retry]')) { runAI(); return; }
+    });
+  }
+
   function successSheet(row, withoutPhotos) {
     var ticket = row && row.ticket_no ? row.ticket_no : '';
     var html = '<button class="x" data-close="1" aria-label="닫기">✕</button><div class="done-card">' +
@@ -843,6 +1029,7 @@
     U.$('#f-consent').classList.remove('err');
     U.$('#f-consent-box').classList.remove('on');
     U.$('#dup-box').innerHTML = '';
+    aiReset();
     U.$('#f-title-cnt').textContent = '0 / 40자';
     U.$('#f-body-cnt').textContent = '0 / 500자';
     U.$('#form-step').textContent = '1분이면 끝나요';
@@ -885,6 +1072,7 @@
     });
 
     U.$('#btn-submit').addEventListener('click', function () { doSubmit(false); });
+    bindAI();
   }
 
   /* ───────────── 탭/시작 ───────────── */

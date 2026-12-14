@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — app.css  (v: 20261213f · 클래식 딥 네이비)
+/* 칸소리 민원 창구 — app.css  (v: 20261215a · 클래식 딥 네이비)
    색은 전부 아래 토큰에서 나온다. 쿨 뉴트럴 배경 + 딥 네이비 포인트(헤더·버튼·활성 상태).
    포인트 색에는 흰 글자를 얹어 대비 4.8:1 이상을 유지한다.
    v20261212g: iOS 26 홈화면 앱 상단의 스크롤 엣지 블러를 없애려고 헤더를 '불투명 단색·상단 고정'으로 바꿨다.
@@ -771,3 +771,63 @@ textarea.inp{height:104px;padding:9px 11px;font-size:18px;font-weight:500;line-h
   /* 분야별 값 칸은 3칸 → 2칸으로: '시설·승강기' 같은 이름이 잘리지 않는다 */
   .mc{flex:0 0 calc(50% - 3px)}
 }
+
+/* ── ✨ AI 도우미 (v20261215a) ─────────────────────────────────
+   1단계 접수 화면: 'AI로 제목·문장 다듬기' 버튼 + 제안 카드(분야·제목·다듬은 본문) + 비슷한 민원 안내
+   2단계 관리 시트: 'AI 회신 초안' 버튼 + 채운 뒤 안내 한 줄
+   색은 브랜드 네이비 계열 토큰만 쓴다(새 색을 만들지 않는다). */
+.ai-btn{display:flex;align-items:center;gap:8px;width:100%;margin-top:8px;padding:9px 11px;
+        border-radius:11px;border:1px solid var(--brand-line);background:var(--brand-bg);text-align:left}
+.ai-btn:active{background:var(--brand-bg2)}
+.ai-btn .spk{flex:0 0 auto;width:24px;height:24px;border-radius:8px;background:#fff;border:1px solid var(--brand-line);
+             display:flex;align-items:center;justify-content:center;font-size:13px;line-height:1}
+.ai-btn .t{flex:1;min-width:0}
+.ai-btn .t b{display:block;font-size:13.5px;font-weight:700;color:var(--brand-ink);letter-spacing:-.2px}
+.ai-btn .t .s{display:block;margin-top:1px;font-size:11.5px;font-weight:500;color:#6D7B90}
+.ai-btn[disabled]{opacity:.72}
+.ai-btn.busy .spk{animation:aipulse 1.1s ease-in-out infinite}
+@keyframes aipulse{0%,100%{transform:scale(1)}50%{transform:scale(1.12)}}
+
+/* 관리 카드 안의 작은 버튼 */
+.ai-btn.sm{margin:9px 0 2px;padding:7px 9px;border-radius:9px;background:#fff}
+.ai-btn.sm .t b{font-size:12.5px}
+.ai-btn.sm .t .s{font-size:11px}
+
+.aicard{margin-top:8px;border:1px solid var(--brand-line);background:#fff;border-radius:12px;padding:10px 11px;
+        box-shadow:0 1px 4px rgba(40,71,112,.06)}
+.aicard .aih{display:flex;align-items:center;gap:6px}
+.aicard .aih .spk{font-size:13px}
+.aicard .aih b{font-size:13.5px;font-weight:700;color:var(--brand-ink)}
+.aicard .aihint{margin-left:auto;font-size:11px;font-weight:600;color:#96A0AE}
+.aicard.applied{border-color:#C9D8CB;background:#FBFDFB}
+.aicard.err{border-color:#E7D7D2;background:#FDF9F8}
+.aicard.err .aih b{color:#8A625B}
+.airow{display:flex;gap:8px;margin-top:7px;align-items:flex-start}
+.airow .k{flex:0 0 30px;font-size:11.5px;font-weight:700;color:#96A0AE;line-height:1.7}
+.airow .v{flex:1;min-width:0;font-size:13px;font-weight:700;color:#2F3742;line-height:1.55}
+.aichip{display:inline-block;padding:2px 8px;border-radius:999px;background:var(--brand-bg2);
+        color:var(--brand-ink);font-size:11.5px;font-weight:700}
+.aibody{margin-top:7px;padding:9px 10px;border-radius:9px;background:#F7F9FC;border:1px solid #E9EEF6;
+        font-size:13px;line-height:1.62;color:#3D4551;white-space:pre-wrap;word-break:break-word}
+.ainote{margin:6px 0 0;font-size:11.5px;font-weight:500;color:#8B94A1;line-height:1.5}
+.ainote b{color:#5C6674;font-weight:700}
+.aiacts{display:flex;gap:6px;margin-top:9px}
+.aiacts .btn-line,.aiacts .btn-solid{flex:1;height:34px;border-radius:9px;font-size:13px;font-weight:700}
+.aicard.load .ailine{height:11px;border-radius:6px;margin-top:9px;
+        background:linear-gradient(90deg,#EFF3F9,#E4EAF3,#EFF3F9);background-size:200% 100%;
+        animation:aishine 1.3s linear infinite}
+.aicard.load .ailine.short{width:62%}
+@keyframes aishine{0%{background-position:0 0}100%{background-position:-200% 0}}
+
+/* AI 가 찾은 비슷한 민원 — 안내만 하고 접수는 막지 않는다(기존 .dupitem 을 그대로 쓴다) */
+.aidup{margin-top:8px;border-radius:12px;border:1px solid var(--brand-line);background:var(--brand-bg);padding:9px 10px}
+.aidup .dh{display:flex;align-items:center;gap:5px}
+.aidup .dh svg{color:var(--brand);flex:0 0 auto}
+.aidup .dh b{font-size:13px;font-weight:700;color:var(--brand-ink)}
+.aidup .ds{margin:4px 0 0 18px;font-size:11.5px;font-weight:500;color:#6D7B90}
+.aidup .dupitem{border-color:#DCE4F1}
+.aidup .dupitem .m{color:#7B8697}
+
+/* 2단계 — 초안을 채운 직후 잠깐 강조 */
+.memo.ai-filled{border-color:#8A9CB9;background:#F5F8FD;box-shadow:0 0 0 3px rgba(49,80,128,.08)}
+.aireply{margin-top:9px}

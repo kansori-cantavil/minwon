@@ -1,10 +1,13 @@
-/* 칸소리 민원 창구 — api.js (v: 20261214c)
+/* 칸소리 민원 창구 — api.js (v: 20261215a)
    Supabase REST(anon 키 전용) + 관리자 RPC. 모든 요청에 10초 AbortController 타임아웃.
    v20261213a: 공개 목록에 source 를 함께 받아 카톡 '대화 분석' 건의 표기를 구분한다.
    v20261213b: '전체' 목록·KPI에서는 '대화 분석' 건을 빼고, 칩을 고를 때만 따로 본다.
    v20261214a: 상단 KPI 를 count 요청 5개 → 상태 목록 1개로 바꿔 한 번에 센다(목록과 같은 시점·같은 필터).
                응답 헤더를 못 읽거나 1,000건 상한에 걸리면 예전 count 방식으로 되돌아간다.
-   v20261214b: 임원(staff) 전용 민원 삭제 RPC admin_delete_complaint 연결. */
+   v20261214b: 임원(staff) 전용 민원 삭제 RPC admin_delete_complaint 연결.
+   v20261215a: AI 도우미 — Edge Function 'ai-assist' 호출(aiAssist)과 개인정보 가리기(maskPII).
+               동·호수·전화번호·메일·주민번호·계좌는 서버로 보내기 전에 이 기기에서 먼저 가린다
+               (Edge Function 이 한 번 더 가린다). */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util;
@@ -209,9 +212,46 @@
     });
   }
 
+  /* ───── AI 도우미 (Edge Function ai-assist) ─────────────────────
+     화면에 보이는 글만 보낸다. 동·호수·연락처는 서버에서 한 번 더 가리지만, 여기서 먼저 가려
+     어떤 경로로도 원문이 AI 로 가지 않게 한다. */
+  function maskPII(s) {
+    if (!s) return '';
+    return String(s)
+      .replace(/\d{6}\s*[-–]\s*\d{7}/g, '주민등록번호')
+      .replace(/\d{2,6}\s*[-–]\s*\d{2,6}\s*[-–]\s*\d{2,7}/g, '계좌번호')
+      .replace(/(?:\+?82[-\s]?)?0\d{1,2}[-.\s]?\d{3,4}[-.\s]?\d{4}/g, '연락처')
+      .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, '메일주소')
+      .replace(/\d{1,3}\s*동(?:\s*\d{1,4}\s*호)?/g, '해당 동')
+      .replace(/\d{1,4}\s*호(?!\s*(?:기|선|차|점|점포|실))/g, '해당 호')
+      .replace(/[ \t]{2,}/g, ' ')
+      .trim();
+  }
+
+  function aiAssist(payload) {
+    return req('/functions/v1/ai-assist', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload || {}),
+      timeout: 45000
+    }).then(function (r) {
+      var d = r.data || {};
+      if (r.ok && d && d.ok && d.data) return { ok: true, data: d.data };
+      return {
+        ok: false,
+        error: (d && d.error) || (r.error === 'timeout' ? 'timeout' : 'network'),
+        message: (d && d.message) || 'AI 에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'
+      };
+    }).catch(function () {
+      return { ok: false, error: 'network', message: 'AI 에 연결하지 못했어요. 네트워크를 확인해 주세요.' };
+    });
+  }
+
   K.api = {
     req: req,
     rpc: rpc,
+    aiAssist: aiAssist,
+    maskPII: maskPII,
     listPublic: listPublic,
     countPublic: countPublic,
     monthStatuses: monthStatuses,

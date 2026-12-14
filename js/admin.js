@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261214c)
+/* 칸소리 민원 창구 — admin.js (v: 20261215a)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐).
    v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터.
@@ -18,7 +18,9 @@
                상단 숫자와 목록이 서로 다른 시점에 멈춰 있었다.
    v20261214b: 관리 시트에 임원(staff) 전용 '민원 삭제' — 확인 시트(민원번호·제목)를 거쳐 삭제하고
                목록·요약·입주민 화면을 바로 맞춘다. 관리사무소(office) 화면에는 만들지 않는다.
-   v20261214c: 삭제한 민원을 대표로 가리키던 다른 민원은 '중복' 표시를 즉시 푼다(서버에서 대표 연결 해제). */
+   v20261214c: 삭제한 민원을 대표로 가리키던 다른 민원은 '중복' 표시를 즉시 푼다(서버에서 대표 연결 해제).
+   v20261215a: 2단계 AI 회신 초안 — '관리소 회신' 칸 위 '✨ AI 회신 초안' 버튼. 지금 고른 상태
+               (검토중/처리중/처리완료/처리불가) 기준으로 초안을 회신 칸에 채우기만 하고 자동 저장은 하지 않는다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -323,10 +325,18 @@
       return '<button type="button" class="s' + (on ? ' on ' + cls : '') + '" data-set="' + s[0] + '">' +
         s[1] + '</button>';
     }).join('') + '</div>';
+    // v20261215a: 2단계 AI 회신 초안 — 고른 상태 기준으로 회신 칸을 채워 주기만 한다(저장은 담당자 몫).
+    // 카톡 '대화 분석' 건의 글칸은 회신이 아니라 논의 상세라 버튼을 두지 않는다.
+    if (!talk) {
+      h += '<div class="aireply"><button type="button" class="ai-btn sm" data-ai-reply>' +
+        '<span class="spk" aria-hidden="true">✨</span>' +
+        '<span class="t"><b>AI 회신 초안</b><span class="s">위에서 고른 상태에 맞춰 씁니다</span></span></button></div>';
+    }
     h += '<div class="memolabel">' + (talk ? '논의 상세' : '관리소 회신') +
       ' <span class="auto">입주민에게 그대로 공개</span></div>' +
       '<textarea class="memo" data-reply maxlength="500" placeholder="예) 센서 부품 발주 완료, 12/14 교체 예정">' +
-      U.esc(r.public_reply || '') + '</textarea>';
+      U.esc(r.public_reply || '') + '</textarea>' +
+      (talk ? '' : '<div class="ainote" data-ai-note hidden></div>');
     h += '<div class="memolabel">내부 메모 <span class="auto">입주민에게 보이지 않음</span></div>' +
       '<textarea class="memo private" data-memo maxlength="1000" placeholder="담당자·일정 등 내부 공유용">' +
       U.esc(r.office_memo || '') + '</textarea>';
@@ -366,6 +376,12 @@
             });
             s.classList.add('on', s.getAttribute('data-set'));
           });
+        });
+      });
+      U.$$('[data-ai-reply]', root).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var card = b.closest('[data-card]');
+          if (card) aiReply(card, b);
         });
       });
       bindDup(root);
@@ -473,6 +489,76 @@
       btn.disabled = false;
       btn.innerHTML = label;
       U.toast('저장하지 못했어요. 다시 시도해 주세요');
+    });
+  }
+
+  /* ───── 2단계 AI 회신 초안 ─────────────────────────────────
+     카드에서 지금 고른 상태(세그 버튼)를 기준으로 초안을 만들어 '관리소 회신' 칸에 채운다.
+     저장은 절대 대신하지 않는다 — 담당자가 읽고 고친 뒤 「저장」을 눌러야 입주민에게 공개된다.
+     AI 로 가는 값은 제목·본문·분야·상태뿐이고 동·호수·내부 메모는 보내지 않는다. */
+  function aiReply(card, btn) {
+    if (!ST.token) { showLogin(); return; }
+    var id = card.getAttribute('data-card');
+    var row = rowById(id);
+    if (!row) return;
+    var ta = card.querySelector('[data-reply]');
+    if (!ta) return;
+    var seg = card.querySelector('[data-seg] .on');
+    var status = seg ? seg.getAttribute('data-set') : 'reviewing';
+    var label = btn.innerHTML;
+    var titleEl = btn.querySelector('.t b');
+    btn.disabled = true;
+    btn.classList.add('busy');
+    if (titleEl) titleEl.textContent = 'AI가 쓰는 중…';
+
+    A.aiAssist({
+      mode: 'office_reply',
+      title: row.title || '',
+      body: row.content || '',
+      category: row.category || '기타',
+      status: status
+    }).then(function (res) {
+      btn.disabled = false;
+      btn.classList.remove('busy');
+      btn.innerHTML = label;
+      if (!res || !res.ok) {
+        U.toast((res && res.message) || 'AI 회신 초안을 만들지 못했어요', 3000);
+        return;
+      }
+      var draft = ((res.data && res.data.reply_draft) || '').trim();
+      if (!draft) { U.toast('초안이 비어 있어요. 다시 시도해 주세요', 2600); return; }
+
+      function put() {
+        ta.value = draft.slice(0, 500);
+        ta.classList.add('ai-filled');
+        setTimeout(function () { ta.classList.remove('ai-filled'); }, 1600);
+        var note = card.querySelector('[data-ai-note]');
+        if (note) {
+          note.hidden = false;
+          note.innerHTML = '<b>' + U.esc((C.STATUS[status] && C.STATUS[status].label) || status) +
+            ' 상태로 쓴 초안</b> · 읽고 고친 뒤 <b>저장</b>을 눌러야 입주민에게 공개됩니다';
+        }
+        U.toast('AI 초안을 채웠어요 · 확인 후 저장해 주세요', 2800);
+        try { ta.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {}
+      }
+
+      // 이미 써 둔 회신이 있으면 담당자 확인 없이 덮어쓰지 않는다
+      if (ta.value.trim()) {
+        var el = K.ui.sheet('<button class="x" data-close="1" aria-label="닫기">✕</button>' +
+          '<h3>AI 초안으로 바꿀까요?</h3>' +
+          '<p class="sub">지금 적어 둔 회신(' + ta.value.trim().length + '자)은 사라집니다. 저장 전이지만 되돌릴 수 없어요.</p>' +
+          '<div class="sheet-acts"><button type="button" class="btn-line" data-close="1">그대로 두기</button>' +
+          '<button type="button" class="btn-solid" data-ok>AI 초안으로</button></div>');
+        var ok = U.$('[data-ok]', el);
+        if (ok) ok.addEventListener('click', function () { K.ui.closeSheet(); put(); });
+      } else {
+        put();
+      }
+    }).catch(function () {
+      btn.disabled = false;
+      btn.classList.remove('busy');
+      btn.innerHTML = label;
+      U.toast('AI 회신 초안을 만들지 못했어요. 네트워크를 확인해 주세요', 2800);
     });
   }
 

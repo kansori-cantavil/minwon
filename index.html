@@ -38,9 +38,11 @@
                  접수 직후 카드 즉시 표시(낙관적 반영), 앱 복귀·같은 탭 재탭 시 자동 갱신.
      v20261214b: 관리 시트에 임원(staff) 전용 '민원 삭제' 버튼 — 민원번호·제목을 보여 주는 확인 뒤
                  삭제하고 목록·통계·입주민 현황판을 바로 갱신. 관리사무소(office) 화면에는 없음.
-     v20261214c: 삭제한 민원을 대표로 가리키던 다른 민원의 '중복' 표시를 목록에서도 바로 푼다. -->
+     v20261214c: 삭제한 민원을 대표로 가리키던 다른 민원의 '중복' 표시를 목록에서도 바로 푼다.
+     v20261215a: AI 도우미 1·2단계 — 접수 화면 '✨ AI로 제목·문장 다듬기'(분야·제목·다듬은 본문 제안 +
+                 비슷한 기존 민원 안내), 관리 시트 '✨ AI 회신 초안'(고른 상태에 맞춰 회신 칸에 채움, 저장은 담당자 몫). -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/app.css?v=20261214c">
+<link rel="stylesheet" href="css/app.css?v=20261215a">
 </head>
 <body>
 <div class="app" id="app">
@@ -155,6 +157,13 @@
         <div class="field">
           <div class="fl">내용 <span class="req">*</span><span class="hint" id="f-body-cnt">0 / 500자</span></div>
           <textarea class="inp" id="f-body" maxlength="500" placeholder="언제·어디서·어떤 불편이 있었는지 적어 주세요.&#10;동·호수나 연락처는 쓰지 않아도 돼요."></textarea>
+          <!-- v20261215a: AI 다듬기 — 본문을 쓰고 누르면 분야·제목·다듬은 본문을 제안한다(적용은 입주민 선택) -->
+          <button type="button" class="ai-btn" id="btn-ai" aria-controls="ai-box">
+            <span class="spk" aria-hidden="true">✨</span>
+            <span class="t"><b>AI로 제목·문장 다듬기</b><span class="s">쓴 내용을 정중한 문장으로 · 분야와 제목도 제안</span></span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#9AA3AF" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg>
+          </button>
+          <div id="ai-box"></div>
         </div>
 
         <div class="field">
@@ -353,17 +362,17 @@
   <div class="pv-zoomtip" id="pv-hint">화면을 누르면 확대</div>
 </div>
 
-<script src="js/config.js?v=20261214c" defer></script>
-<script src="js/util.js?v=20261214c" defer></script>
-<script src="js/storage.js?v=20261214c" defer></script>
-<script src="js/api.js?v=20261214c" defer></script>
-<script src="js/image.js?v=20261214c" defer></script>
-<script src="js/ui.js?v=20261214c" defer></script>
-<script src="js/pwa.js?v=20261214c" defer></script>
-<script src="js/admin.js?v=20261214c" defer></script>
-<script src="js/kakao.js?v=20261214c" defer></script>
-<script src="js/xlsx.js?v=20261214c" defer></script>
-<script src="js/pdf.js?v=20261214c" defer></script>
-<script src="js/app.js?v=20261214c" defer></script>
+<script src="js/config.js?v=20261215a" defer></script>
+<script src="js/util.js?v=20261215a" defer></script>
+<script src="js/storage.js?v=20261215a" defer></script>
+<script src="js/api.js?v=20261215a" defer></script>
+<script src="js/image.js?v=20261215a" defer></script>
+<script src="js/ui.js?v=20261215a" defer></script>
+<script src="js/pwa.js?v=20261215a" defer></script>
+<script src="js/admin.js?v=20261215a" defer></script>
+<script src="js/kakao.js?v=20261215a" defer></script>
+<script src="js/xlsx.js?v=20261215a" defer></script>
+<script src="js/pdf.js?v=20261215a" defer></script>
+<script src="js/app.js?v=20261215a" defer></script>
 </body>
 </html>
