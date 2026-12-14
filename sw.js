@@ -1,25 +1,25 @@
-/* 칸소리 민원 창구 — service worker (v: 20261213j)
+/* 칸소리 민원 창구 — service worker (v: 20261214a)
    정적 자산만 캐시한다. HTML(문서)은 네트워크 우선 → 캐시 버스팅(?v=)과 충돌하지 않는다.
    Supabase API 등 외부 요청은 절대 캐시하지 않는다. */
-var VERSION = '20261213j';
+var VERSION = '20261214a';
 var CACHE = 'km-' + VERSION;
 var CORE = [
   './',
   './index.html',
   './manifest.webmanifest',
-  './css/app.css?v=20261213h',
-  './js/config.js?v=20261213h',
-  './js/util.js?v=20261213h',
-  './js/storage.js?v=20261213h',
-  './js/api.js?v=20261213h',
-  './js/image.js?v=20261213h',
-  './js/ui.js?v=20261213h',
-  './js/pwa.js?v=20261213h',
-  './js/admin.js?v=20261213h',
-  './js/kakao.js?v=20261213h',
-  './js/xlsx.js?v=20261213h',
-  './js/pdf.js?v=20261213h',
-  './js/app.js?v=20261213h',
+  './css/app.css?v=20261214a',
+  './js/config.js?v=20261214a',
+  './js/util.js?v=20261214a',
+  './js/storage.js?v=20261214a',
+  './js/api.js?v=20261214a',
+  './js/image.js?v=20261214a',
+  './js/ui.js?v=20261214a',
+  './js/pwa.js?v=20261214a',
+  './js/admin.js?v=20261214a',
+  './js/kakao.js?v=20261214a',
+  './js/xlsx.js?v=20261214a',
+  './js/pdf.js?v=20261214a',
+  './js/app.js?v=20261214a',
   './icons/icon-192.png',
   './icons/apple-touch-icon-180.png',
   './icons/favicon.svg',
@@ -55,6 +55,8 @@ self.addEventListener('fetch', function (event) {
   var url;
   try { url = new URL(req.url); } catch (e) { return; }
   if (url.origin !== self.location.origin) return; // Supabase 등 외부는 그대로 통과
+  // 혹시 같은 오리진으로 오는 API 경로가 생겨도 캐시하지 않는다
+  if (/^\/(rest|storage|auth|realtime|functions)\//.test(url.pathname)) return;
 
   // 문서: 네트워크 우선(3.5초) → 캐시 폴백
   if (req.mode === 'navigate') {

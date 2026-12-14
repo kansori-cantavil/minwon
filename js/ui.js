@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — ui.js (v: 20261213h)
+/* 칸소리 민원 창구 — ui.js (v: 20261214a)
    v20261213a: '대화 분석' 상태(카톡 단체방 대화 분석 건) — 상태 칩을 완료 오른쪽에 두고,
                카톡 건은 의견 라벨 '논의 상세', 날짜 표기 '대화'로 보여 준다. 탭하면 상세 시트.
    v20261213c: 상단 KPI 네 칸(전체 접수·처리중·완료·대화 분석)을 상태 필터 버튼으로 만든다.
@@ -7,7 +7,12 @@
    v20261213e: 상단 '처리중' 칸(data-kst="open")은 접수·검토중·처리중을 함께 걸러 준다 →
                칸의 숫자(open)와 목록 건수가 같아진다. 그 셋은 상태 칸에 옅은 '포함' 표시(part)로,
                아래 '처리중' 칸(working)을 직접 누르면 그 칸만 켜지고 상단 칸은 꺼진다.
-   v20261213h: 입주민 '전체' 목록이 0건이고 '대화 분석' 건이 있으면, 그 목록으로 바로 가는 안내·버튼을 보여 준다. */
+   v20261213h: 입주민 '전체' 목록이 0건이고 '대화 분석' 건이 있으면, 그 목록으로 바로 가는 안내·버튼을 보여 준다.
+   v20261214a: KPI와 목록이 서로 다른 시점에 멈춰 있던 문제 수정 —
+               · updateKpi·loadList 를 함께 도는 refresh() 를 두고, 접수·상태 변경·관리자 나가기·
+                 앱 복귀(visibilitychange/pageshow)·현황 탭 재탭에서 모두 부른다.
+               · 접수 직후 새 카드를 목록 맨 위에 바로 그린다(낙관적 반영) — 민원번호 발급을 기다리지 않는다.
+               · 불러오는 중에 들어온 새로고침 요청을 버리지 않고, 끝난 뒤 다시 조회한다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -21,6 +26,8 @@
     rows: [],
     loading: false,
     done: false,
+    resetQueued: false,  // 불러오는 중에 들어온 '새로 조회' 요청 — 끝난 뒤 다시 돈다
+    kpiSeq: 0,           // 늦게 도착한 옛 KPI 응답을 버리기 위한 순번
     talk: null,          // '대화 분석' 건수 — 전체 목록이 비었을 때 안내에 쓴다
     form: { cat: '', loc: 'common', photos: [], consent: false, busy: false },
     views: { list: U.$('#view-list'), form: U.$('#view-form'), admin: U.$('#view-admin') }
@@ -293,24 +300,34 @@
     K.store.setJSON('km_last_list', { t: Date.now(), rows: S.rows.slice(0, C.PAGE_SIZE) });
   }
 
-  function loadList(reset) {
+  function loadList(reset, quiet) {
+    if (reset) S.resetQueued = true;
+    // 이미 불러오는 중이면 요청을 버리지 않고, 끝난 뒤 새로 조회하도록 표시만 해 둔다
     if (S.loading) return;
-    if (reset) {
+    var doReset = S.resetQueued;
+    S.resetQueued = false;
+    if (!doReset && S.done) return;
+    if (doReset) {
       S.offset = 0; S.rows = []; S.done = false;
     }
-    if (S.done) return;
     S.loading = true;
     var list = U.$('#list');
     var more = U.$('#list-more');
     var btn = U.$('#btn-more');
-    if (!reset) {
+    if (!doReset) {
       if (btn) { btn.disabled = true; btn.textContent = '불러오는 중…'; }
     } else if (list) {
-      if (!S.cached) list.innerHTML = skeletons(3);
+      // quiet: 방금 화면에 그린 행(낙관적 반영·캐시)을 스켈레톤으로 덮지 않는다
+      if (!S.cached && !quiet) list.innerHTML = skeletons(3);
       S.cached = false;
       if (more) more.hidden = true;
       var empty = U.$('#list-empty');
       if (empty) empty.hidden = true;
+    }
+
+    function finish() {
+      S.loading = false;
+      if (S.resetQueued) loadList(true, quiet);   // 그사이 들어온 새로고침 요청을 이어서 처리
     }
 
     var params = { limit: C.PAGE_SIZE, offset: S.offset, sort: S.sort };
@@ -319,9 +336,10 @@
     if (S.mode === 'mine') {
       var ids = K.myIds();
       if (!ids.length) {
-        S.loading = false; S.rows = []; S.done = true;
+        S.rows = []; S.done = true;
         renderRows(false);
         if (more) more.hidden = true;
+        finish();
         return;
       }
       params.ids = ids;
@@ -329,21 +347,20 @@
     }
 
     A.listPublic(params).then(function (rows) {
-      S.loading = false;
       var got = rows || [];
-      S.rows = reset ? got : S.rows.concat(got);
-      S.offset += got.length;
+      S.rows = doReset ? got : S.rows.concat(got);
+      S.offset = (doReset ? 0 : S.offset) + got.length;
       S.done = got.length < (params.limit || C.PAGE_SIZE);
-      renderRows(!reset, got);
+      renderRows(!doReset, got);
       if (more) {
         more.hidden = S.done || S.rows.length === 0;
       }
       if (btn) { btn.disabled = false; btn.textContent = '더 보기'; }
-      if (reset) saveCache();
+      if (doReset) saveCache();
+      finish();
     }).catch(function (e) {
-      S.loading = false;
       if (btn) { btn.disabled = false; btn.textContent = '다시 시도'; }
-      if (reset && list) list.innerHTML = '';
+      if (doReset && list) list.innerHTML = '';
       var empty = U.$('#list-empty');
       if (empty && !S.rows.length) {
         empty.hidden = false;
@@ -351,7 +368,15 @@
           (e && e.error === 'timeout' ? '네트워크가 느려요. 잠시 후 다시 시도해 주세요.' : '연결을 확인하고 다시 시도해 주세요.');
       }
       if (more) more.hidden = false;
+      finish();
     });
+  }
+
+  // 상단 KPI와 목록을 같은 시점에 함께 새로 고친다 — 둘이 어긋나지 않게 항상 같이 돈다
+  function refresh(quiet) {
+    S.done = false;
+    updateKpi();
+    loadList(true, quiet);
   }
 
   function updateKpi() {
@@ -362,7 +387,9 @@
     }
     // 과거 카톡 민원까지 쌓였으므로 KPI는 전체 누적 기준 + 이번 달 접수는 아래에 작게 표시
     // ('대화 분석'은 처리중·완료와 섞지 않고 별도 칸으로 센다)
-    A.kpiCounts(U.monthStartIso()).then(function (c) {
+    var seq = ++S.kpiSeq;
+    function apply(c) {
+      if (!c || seq !== S.kpiSeq) return;   // 그사이 더 새 요청이 떴으면 늦게 온 값은 버린다
       put(t, c.total);
       put(o, c.open);
       put(d, c.done);
@@ -375,6 +402,11 @@
           S.status === 'all' && S.category === 'all') {
         renderRows(false);
       }
+    }
+    return A.stats(U.monthStartIso()).then(function (c) {
+      if (c && c.total != null) { apply(c); return null; }
+      // 한 번 실패하면 0.6초 뒤 한 번만 더 — 예전 숫자를 그대로 남기지 않는다
+      return U.sleep(600).then(function () { return A.stats(U.monthStartIso()); }).then(apply);
     });
   }
 
@@ -675,6 +707,18 @@
     if (go) go.addEventListener('click', function () { closeSheet(); showList(); loadList(true); });
   }
 
+  // 민원번호가 늦게 발급되면, 방금 그린 성공 화면과 카드에 이어서 채운다
+  function patchTicket(row) {
+    if (!row || !row.ticket_no) return;
+    var num = U.$('#list .card[data-id="' + row.id + '"] .num');
+    if (num) num.textContent = row.ticket_no;
+    var card = U.$('#modal-root .done-card');
+    if (card && !card.querySelector('.ticket')) {
+      var h3 = card.querySelector('h3');
+      if (h3) h3.insertAdjacentHTML('afterend', '<div class="ticket">' + U.esc(row.ticket_no) + '</div>');
+    }
+  }
+
   function validate() {
     var errs = [];
     var dong = (U.$('#f-dong').value || '').trim();
@@ -755,14 +799,28 @@
       }
       K.addMyId(id);
       K.saveIdHo(v.dong, v.ho);
-      return A.ticketWithRetry(id).then(function (row) {
-        var skipped = skipPhotos && S.form.photos.length > 0;
-        resetForm(true);
-        successSheet(row, skipped);
-        if (S.mode === 'mine') S.done = false;
-        loadList(true);
-        updateKpi();
-      });
+      // 민원번호 발급을 기다리지 않고, 접수된 카드를 목록 맨 위에 바로 그린다
+      var optimistic = {
+        id: id, ticket_no: null, source: 'web', category: payload.category,
+        location_type: payload.location_type, location_detail: null,
+        title: v.title, content: v.body, photo_urls: payload.photo_urls,
+        status: 'received', public_reply: null, votes_count: 0,
+        submitted_at: new Date().toISOString(), agenda_at: null, author_label: null,
+        forwarded_at: null, completed_at: null
+      };
+      var shown = S.mode === 'all' && S.status === 'all' && S.sort === 'new' &&
+        (S.category === 'all' || S.category === optimistic.category);
+      if (shown) {
+        S.rows.unshift(optimistic);
+        S.offset = (S.offset || 0) + 1;
+        renderRows(false);
+      }
+      var skipped = skipPhotos && S.form.photos.length > 0;
+      resetForm(true);
+      successSheet(optimistic, skipped);
+      if (S.mode === 'mine') S.done = false;
+      refresh(true);                                   // 목록·상단 KPI를 한 번에(스켈레톤 없이) 갱신
+      A.ticketWithRetry(id).then(function (row) { patchTicket(row); });
     }).catch(function (err) {
       U.toast((err && err.message) || '접수하지 못했어요', 3000);
     }).then(function () {
@@ -882,6 +940,7 @@
         if (t === 'form') { showForm(); return; }
         if (!S.views.list.hidden && ((t === 'mine' && S.mode === 'mine') || (t === 'all' && S.mode === 'all'))) {
           U.resetScroll();
+          refresh(true);   // 같은 탭을 다시 눌러도 최신으로 맞춘다(앱을 오래 열어 둔 경우 대비)
           return;
         }
         showList();
@@ -896,6 +955,19 @@
       }
       U.resetScroll();
     });
+
+    // 홈 화면 앱으로 돌아온 순간 — 화면에 보이면 최신 목록·KPI로 맞춘다(15초 스로틀)
+    var lastRefresh = Date.now();
+    function resumeRefresh() {
+      if (S.views.list.hidden || !S.views.admin.hidden) return;
+      if (Date.now() - lastRefresh < 15000) return;
+      lastRefresh = Date.now();
+      refresh(true);
+    }
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') resumeRefresh();
+    });
+    window.addEventListener('pageshow', function (e) { if (e.persisted) resumeRefresh(); });
 
     // iOS Safari: 입력 후 화면이 가로로 밀리거나 확대가 남는 현상을 되돌린다
     var guard = function () {
@@ -921,6 +993,7 @@
 
   K.ui = {
     init: init, showForm: showForm, showList: showList, loadList: loadList,
+    updateKpi: updateKpi, refresh: refresh,
     sheet: sheet, closeSheet: closeSheet, toast: U.toast, lightbox: lightbox,
     cardHtml: cardHtml, detailSheet: detailSheet, state: S
   };

@@ -1,7 +1,9 @@
-/* 칸소리 민원 창구 — api.js (v: 20261213e)
+/* 칸소리 민원 창구 — api.js (v: 20261214a)
    Supabase REST(anon 키 전용) + 관리자 RPC. 모든 요청에 10초 AbortController 타임아웃.
    v20261213a: 공개 목록에 source 를 함께 받아 카톡 '대화 분석' 건의 표기를 구분한다.
-   v20261213b: '전체' 목록·KPI에서는 '대화 분석' 건을 빼고, 칩을 고를 때만 따로 본다. */
+   v20261213b: '전체' 목록·KPI에서는 '대화 분석' 건을 빼고, 칩을 고를 때만 따로 본다.
+   v20261214a: 상단 KPI 를 count 요청 5개 → 상태 목록 1개로 바꿔 한 번에 센다(목록과 같은 시점·같은 필터).
+               응답 헤더를 못 읽거나 1,000건 상한에 걸리면 예전 count 방식으로 되돌아간다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util;
@@ -100,6 +102,7 @@
   }
 
   // 상단 KPI: 전체 접수 / 처리중 / 완료 / 대화 분석 (+ 이번 달 접수) — 작은 요청 5개를 동시에
+  // (1,000건 상한·헤더 차단 같은 예외 상황의 대비책으로 남겨 둔다)
   function kpiCounts(since) {
     return Promise.all([
       countPublic({}),
@@ -110,6 +113,36 @@
     ]).then(function (a) {
       return { total: a[0], open: a[1], done: a[2], talk: a[3], month: a[4] };
     }).catch(function () { return { total: null, open: null, done: null, talk: null, month: null }; });
+  }
+
+  // KPI 기본 경로 — 공개 상태 목록을 한 번에 받아 로컬에서 센다.
+  // 목록과 같은 뷰·같은 필터라 상단 숫자와 아래 목록이 어긋나지 않고, 왕복 1회라 즉시 뜬다.
+  function stats(since) {
+    return req(VIEW + '?select=status,sort_at&limit=1000', { headers: { Prefer: 'count=exact' } })
+      .then(function (r) {
+        if (!r.ok || !Array.isArray(r.data)) throw r;
+        var rows = r.data, exact = null;
+        if (r.headers && r.headers.get) {
+          var cr = r.headers.get('content-range') || r.headers.get('Content-Range') || '';
+          var n = parseInt(String(cr).split('/')[1], 10);
+          if (!isNaN(n)) exact = n;
+        }
+        // 서버 총건수가 받아온 행보다 많으면(1,000건 상한) 건별 count 로 다시 센다
+        if (exact !== null && exact > rows.length) return kpiCounts(since);
+        var sinceMs = since ? Date.parse(since) : 0;
+        var o = { total: 0, open: 0, done: 0, talk: 0, rejected: 0, month: since ? 0 : null };
+        for (var i = 0; i < rows.length; i++) {
+          var s = rows[i].status;
+          if (s === C.ANALYSIS_STATUS) { o.talk++; continue; }
+          o.total++;
+          if (s === 'completed') o.done++;
+          else if (s === 'rejected') o.rejected++;
+          else o.open++;
+          if (since && Date.parse(rows[i].sort_at) >= sinceMs) o.month++;
+        }
+        return o;
+      })
+      .catch(function () { return kpiCounts(since); });
   }
 
   function getTicket(id) {
@@ -182,6 +215,7 @@
     countPublic: countPublic,
     monthStatuses: monthStatuses,
     kpiCounts: kpiCounts,
+    stats: stats,
     submit: submit,
     getTicket: getTicket,
     ticketWithRetry: ticketWithRetry,

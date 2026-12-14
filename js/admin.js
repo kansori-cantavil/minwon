@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261213g)
+/* 칸소리 민원 창구 — admin.js (v: 20261214a)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐).
    v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터.
@@ -12,7 +12,10 @@
    v20261213g: 카톡 등록(일괄등록) 기능·안내는 임원(staff) 전용 — 관리사무소(office) 화면에서는
                통계 하단 안내 카드도, '일괄등록' 탭·그 내용도 렌더링하지 않는다.
    v20261213h: (임원) 일괄등록 탭 — 카톡 .txt를 이 기기에서 파싱해 미리보기·수정 후 일괄 저장.
-               (통계) 현황 다운로드 — 현재 조회 기준으로 엑셀(.xlsx)·11월 양식 PDF(미리보기·인쇄). */
+               (통계) 현황 다운로드 — 현재 조회 기준으로 엑셀(.xlsx)·11월 양식 PDF(미리보기·인쇄).
+   v20261214a: 상태 변경·안건접수·일괄등록 뒤에 입주민 화면(목록·상단 KPI)을 미리 새로 고치고,
+               '나가기'로 돌아올 때 항상 최신으로 맞춘다 — 예전에는 나갈 때 목록을 다시 읽지 않아
+               상단 숫자와 목록이 서로 다른 시점에 멈춰 있었다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -86,7 +89,18 @@
   function close() {
     setView('list');
     try { history.pushState({ v: 'list' }, '', location.pathname); } catch (e) {}
-    if (!K.state.rows.length) K.ui.loadList(true);
+    // 상태를 바꿔 놓고 나오면 입주민 화면이 그대로였다 — 돌아올 때 목록·상단 KPI를 함께 새로 고친다
+    // (quiet: 보이던 목록을 스켈레톤으로 덮지 않고, 새 데이터가 오면 그때 바꾼다)
+    if (K.ui && K.ui.refresh) K.ui.refresh(true);
+    else if (!K.state.rows.length) K.ui.loadList(true);
+  }
+
+  // 입주민 화면(목록·상단 KPI)을 관리자 화면 뒤에서 미리 맞춰 둔다(연속 저장은 묶어서 한 번)
+  var pubTimer = null;
+  function refreshPublic() {
+    if (!K.ui || !K.ui.refresh) return;
+    clearTimeout(pubTimer);
+    pubTimer = setTimeout(function () { K.ui.refresh(true); }, 300);
   }
 
   function showLogin() {
@@ -435,6 +449,7 @@
         });
         btn.classList.add('saved');
         btn.innerHTML = '저장됨 <span>(입주민 화면 반영 완료)</span>';
+        refreshPublic();   // 뒤에 있는 입주민 목록·상단 KPI도 같이 맞춰 둔다
         setTimeout(function () {
           btn.classList.remove('saved');
           btn.innerHTML = label;
@@ -693,6 +708,7 @@
         U.toast('안건으로 접수했어요 · 입주민 현황 맨 위에 올렸습니다', 2600);
         loadSummary();
         loadList(true);
+        refreshPublic();
         return;
       }
       btn.disabled = false;
@@ -1245,6 +1261,7 @@
         if (n) {
           loadSummary();
           loadList(true);
+          refreshPublic();
         }
         return;
       }
