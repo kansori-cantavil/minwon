@@ -43,9 +43,11 @@
                  비슷한 기존 민원 안내), 관리 시트 '✨ AI 회신 초안'(고른 상태에 맞춰 회신 칸에 채움, 저장은 담당자 몫).
      v20261215b: 캐시 갱신용 버전 상향(접수 화면 AI 버튼 요소 확인 순서만 보정).
      v20261215c: 관리자(관리사무소·임원) 헤더 우측에 '로그아웃' 버튼 — 하단 로그아웃이 눈에 잘 띄지
-                 않는다는 요청. 하단 링크는 그대로 두고 상단에서 바로 로그아웃한다(동작은 동일). -->
+                 않는다는 요청. 하단 링크는 그대로 두고 상단에서 바로 로그아웃한다(동작은 동일).
+     v20261215d: 접수 완료 모달의 '닫기'(상단 ✕·배경 탭 포함)를 누르면 빈 작성 화면에 남지 않고
+                 초기 현황 첫 화면으로 넘어간다. -->
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<link rel="stylesheet" href="css/app.css?v=20261215c">
+<link rel="stylesheet" href="css/app.css?v=20261215d">
 </head>
 <body>
 <div class="app" id="app">
@@ -228,7 +230,7 @@
             <p id="adm-sub">관리사무소 · 칸소리 임원 전용</p>
           </div>
         </div>
-        <!-- v20261215c: 로그아웃 — 로그인한 뒤에만 보이고(비밀번호 변경과 같다), 누르면 하단 '로그아웃'과
+        <!-- v20261215d: 로그아웃 — 로그인한 뒤에만 보이고(비밀번호 변경과 같다), 누르면 하단 '로그아웃'과
              같은 동작(세션 토큰 삭제 → 인증 화면)을 한다. 좁은 폭에서 셋이 한 줄에 들어가도록
              '비밀번호 변경'은 아주 좁은 화면에서 열쇠 아이콘으로 줄어든다(css/app.css). -->
         <div class="hdr-act">
@@ -372,17 +374,17 @@
   <div class="pv-zoomtip" id="pv-hint">화면을 누르면 확대</div>
 </div>
 
-<script src="js/config.js?v=20261215c" defer></script>
-<script src="js/util.js?v=20261215c" defer></script>
-<script src="js/storage.js?v=20261215c" defer></script>
-<script src="js/api.js?v=20261215c" defer></script>
-<script src="js/image.js?v=20261215c" defer></script>
-<script src="js/ui.js?v=20261215c" defer></script>
-<script src="js/pwa.js?v=20261215c" defer></script>
-<script src="js/admin.js?v=20261215c" defer></script>
-<script src="js/kakao.js?v=20261215c" defer></script>
-<script src="js/xlsx.js?v=20261215c" defer></script>
-<script src="js/pdf.js?v=20261215c" defer></script>
-<script src="js/app.js?v=20261215c" defer></script>
+<script src="js/config.js?v=20261215d" defer></script>
+<script src="js/util.js?v=20261215d" defer></script>
+<script src="js/storage.js?v=20261215d" defer></script>
+<script src="js/api.js?v=20261215d" defer></script>
+<script src="js/image.js?v=20261215d" defer></script>
+<script src="js/ui.js?v=20261215d" defer></script>
+<script src="js/pwa.js?v=20261215d" defer></script>
+<script src="js/admin.js?v=20261215d" defer></script>
+<script src="js/kakao.js?v=20261215d" defer></script>
+<script src="js/xlsx.js?v=20261215d" defer></script>
+<script src="js/pdf.js?v=20261215d" defer></script>
+<script src="js/app.js?v=20261215d" defer></script>
 </body>
 </html>

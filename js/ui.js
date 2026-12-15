@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — ui.js (v: 20261215b)
+/* 칸소리 민원 창구 — ui.js (v: 20261215d)
    v20261213a: '대화 분석' 상태(카톡 단체방 대화 분석 건) — 상태 칩을 완료 오른쪽에 두고,
                카톡 건은 의견 라벨 '논의 상세', 날짜 표기 '대화'로 보여 준다. 탭하면 상세 시트.
    v20261213c: 상단 KPI 네 칸(전체 접수·처리중·완료·대화 분석)을 상태 필터 버튼으로 만든다.
@@ -16,7 +16,9 @@
    v20261215a: 1단계 AI 접수 도우미 — '✨ AI로 제목·문장 다듬기' 버튼으로 분야·제목·다듬은 본문을 제안받아
                카드로 보여 주고 '적용하기'로 반영한다(원문 유지·되돌리기 가능). 비슷한 기존 민원은
                카드 아래에 안내만 하고 공감을 권한다(접수는 막지 않는다). 동·호수·연락처는 보내기 전에 가린다.
-   v20261215b: 캐시 갱신용 버전 상향 — AI 버튼 처리에서 입력칸 확인 순서만 보정. */
+   v20261215b: 캐시 갱신용 버전 상향 — AI 버튼 처리에서 입력칸 확인 순서만 보정.
+   v20261215d: 접수 완료 모달의 하단 '닫기'(상단 ✕·배경 탭 포함)를 누르면 빈 작성 화면에 남지 않고
+               현황 첫 화면으로 넘어간다 — '현황 보기'와 같게 목록·KPI를 갱신하고 맨 위에서 보여 준다. */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -889,7 +891,8 @@
       '</div><div class="sheet-acts">' +
       '<button type="button" class="btn-line" data-close="1">닫기</button>' +
       '<button type="button" class="btn-solid" data-act="goto-list">현황 보기</button></div>';
-    var el = sheet(html);
+    // 이 모달을 어떻게 닫든(닫기·상단 ✕·배경 탭) 빈 작성 화면에 남지 않고 현황 첫 화면으로 넘어간다
+    var el = sheet(html, { onClose: function () { showList(); loadList(true); } });
     var go = el.querySelector('[data-act="goto-list"]');
     if (go) go.addEventListener('click', function () { closeSheet(); showList(); loadList(true); });
   }
