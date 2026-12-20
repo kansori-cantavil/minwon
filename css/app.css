@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — app.css  (v: 20261215a · 클래식 딥 네이비)
+/* 칸소리 민원 창구 — app.css  (v: 20261220b · 클래식 딥 네이비)
    색은 전부 아래 토큰에서 나온다. 쿨 뉴트럴 배경 + 딥 네이비 포인트(헤더·버튼·활성 상태).
    포인트 색에는 흰 글자를 얹어 대비 4.8:1 이상을 유지한다.
    v20261212g: iOS 26 홈화면 앱 상단의 스크롤 엣지 블러를 없애려고 헤더를 '불투명 단색·상단 고정'으로 바꿨다.
@@ -13,7 +13,9 @@
                줄높이는 단위 없는 값이라 글자에 비례해 함께 늘고, 인쇄물(PDF, pt)은 종이 지면이라 그대로 둔다.
    v20261213j: 같은 기준으로 한 번 더 1px 상향(9.5→10.5 … 20→21), 상단 헤더 타이틀은 +2px(16→18).
                타이틀이 커진 만큼 한 줄에 다 들어가지 않는 폭에서는 왼쪽 건물 아이콘 자리를 제목에 내주어
-               우측 버튼과 겹치거나 두 줄로 접히지 않게 했다(.hdr-in:has…, 339px 이하). */
+               우측 버튼과 겹치거나 두 줄로 접히지 않게 했다(.hdr-in:has…, 339px 이하).
+   v20261220b: 헤더 좌상단 아이콘을 앱 아이콘과 같은 두 동 아파트 그림(글자 없음, #273750 바탕)으로
+               바꿨다. 흰 테두리·반투명 바탕을 걷어 내고 34×34 둥근 배지(radius 11)에 그림을 꽉 채운다. */
 *,*::before,*::after{box-sizing:border-box}
 :root{
   /* 글자·선·배경 (따뜻한 뉴트럴) */
@@ -75,9 +77,9 @@ input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit;font-siz
 .hdr-in{display:flex;align-items:center;gap:9px;
         padding:6px calc(14px + var(--sar)) 10px calc(14px + var(--sal));position:relative;z-index:1}
 .brand{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
-.brand-ic{width:34px;height:34px;border-radius:11px;background:rgba(255,255,255,.18);
-          border:1px solid rgba(255,255,255,.34);color:#fff;
+.brand-ic{width:34px;height:34px;border-radius:11px;overflow:hidden;background:#273750;
           display:flex;align-items:center;justify-content:center;flex:0 0 34px}
+.brand-ic img{display:block;width:100%;height:100%;object-fit:cover}
 .brand-tx{min-width:0}
 .brand-tx h1{font-size:18px;font-weight:700;letter-spacing:-.4px;margin:0;line-height:1.25;color:#fff}
 .brand-tx p{font-size:12px;color:rgba(255,255,255,.90);margin:2px 0 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;letter-spacing:-.35px}
@@ -89,10 +91,11 @@ input,textarea,select{font:inherit;color:inherit;letter-spacing:inherit;font-siz
 .ghost.install{background:#fff;color:var(--brand-ink);border-color:#fff}
 .ghost.key{gap:3px}
 /* v20261213j: 헤더 타이틀이 18px 로 커져, '앱 설치' 버튼까지 있는 폭에서는 두 줄로 접힌다.
-   그때는 왼쪽 건물 아이콘 자리를 제목에 주고(아이콘 감춤), 좀 더 좁으면 헤더의 '앱 설치' 버튼을
-   감춘다(같은 안내는 본문 상단 '홈 화면에 추가' 배너가 그대로 해 준다).
+   v20261220b: 그래서 439px 이하에서는 좌상단 아이콘을 감추는 대신 헤더의 '앱 설치' 버튼을 감춘다
+   (같은 안내는 본문 상단 '홈 화면에 추가' 배너가 그대로 해 준다). 390px 에서도
+   아이콘(34px)+제목 한 줄+'임원/관리소' 버튼이 겹침 없이 들어간다.
    가장 좁은 320 에서는 아이콘을 감추고 우측 버튼 여백을 줄여 제목이 한 줄에 들어가게 한다. */
-@media (max-width:439px){ .hdr-in:has(#btn-install:not([hidden])) .brand-ic{display:none} }
+@media (max-width:439px){ #btn-install{display:none} }
 @media (max-width:369px){ #btn-install{display:none} }
 @media (max-width:339px){ .brand-ic{display:none} .hdr-act{gap:3px} .ghost{padding:0 5px} .brand-tx h1{letter-spacing:-.7px} }
 
