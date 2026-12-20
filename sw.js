@@ -1,7 +1,7 @@
-/* 칸소리 민원 창구 — service worker (v: 20261215d)
+/* 칸소리 민원 창구 — service worker (v: 20261220a)
    정적 자산만 캐시한다. HTML(문서)은 네트워크 우선 → 캐시 버스팅(?v=)과 충돌하지 않는다.
    Supabase API 등 외부 요청은 절대 캐시하지 않는다. */
-var VERSION = '20261215d';
+var VERSION = '20261220a';
 var CACHE = 'km-' + VERSION;
 var CORE = [
   './',
@@ -20,10 +20,11 @@ var CORE = [
   './js/xlsx.js?v=20261215d',
   './js/pdf.js?v=20261215d',
   './js/app.js?v=20261215d',
-  './icons/icon-192.png',
-  './icons/apple-touch-icon-180.png',
-  './icons/favicon.svg',
-  './icons/icon-512.png'
+  './icons/icon-192.png?v=20261220a',
+  './icons/apple-touch-icon-180.png?v=20261220a',
+  './icons/favicon.svg?v=20261220a',
+  './icons/icon-512.png?v=20261220a',
+  './icons/icon-maskable-512.png?v=20261220a'
 ];
 
 self.addEventListener('install', function (event) {
