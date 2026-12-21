@@ -66,10 +66,10 @@ supabase/functions/ai-assist/index.ts   AI 도우미 Edge Function(1단계·2단
   파생 묶음 `open` = `received`+`reviewing`+`working`(미완료 전체). 공개 목록은 REST(`status=in.(...)`)로,
   관리 목록은 RPC `admin_list_complaints(p_status='open')`로 같은 셋을 건다.
   DB에 CHECK 제약(`complaints_status_chk`)이 있고, `대화 분석`은 `source = 'kakao'` 건에만 허용됩니다(`complaints_analysis_source_chk`).
-- 카톡 단체방 대화 분석으로 등록된 49건은 `대화 분석` 상태입니다. 입주민 접수 폼(anon)은 RLS가 `status = 'received'`·`source = 'web'`만 허용하므로 이 상태를 만들 수 없습니다.
+- 카톡 단체방 대화 분석으로 등록된 49건 가운데 2026-12-21 관리사무소 답변 반영으로 24건이 일반 민원(접수·검토중·처리중·완료)으로 전환되어, 현재 `대화 분석` 상태는 25건입니다. 입주민 접수 폼(anon)은 RLS가 `status = 'received'`·`source = 'web'`만 허용하므로 이 상태를 만들 수 없습니다.
 - 입주민 화면: `전체`에서는 `대화 분석`을 빼고, 상태 칩 `완료` 오른쪽의 `대화 분석`을 고를 때만 보입니다. 카톡 건은 배지 `대화 분석`·의견 라벨 `논의 상세`·날짜 `대화`로 표기합니다.
 - 임원(`staff`) 관리 모드: 카톡 건을 눌러 `안건접수`(RPC `admin_promote_agenda`)하면 `status = 'received'`,
-  `agenda_at = now()`, `author_label`·`dong_ho_private = '칸소리'`, `public_reply`는 빈칸,
+  `agenda_at = now()`, `author_label`·`dong_ho_private = '칸타빌 단체카톡방'`(v20261221a; 이전 '칸소리'), `public_reply`는 빈칸,
   기존 카톡 논의는 `office_memo`와 `complaint_logs`에 보존됩니다. 목록 정렬은 `coalesce(agenda_at, submitted_at)` 기준입니다.
 - 관리사무소(`office`) 관리 모드: `대화 분석` 건을 목록·통계에서 모두 제외합니다(RPC가 역할별로 처리).
 - 진행 중(완료·대화 분석 제외) 건이 마지막 변경에서 3일을 넘기면 목록 제목 앞에 빨간 `!`가 붙습니다(`admin_list_complaints`의 `late`).
@@ -99,7 +99,7 @@ grep -rl '20261212a' index.html sw.js js/*.js | xargs sed -i 's/20261212a/202612
 - `sw.js`의 `VERSION`(캐시 이름)
 - `js/config.js`의 `VERSION`
 
-현재 버전: **v20261215d** — 접수 완료 모달의 `닫기`(✕·배경 탭 포함)를 누르면 초기 현황 첫 화면으로 넘어간다.
+현재 버전: **v20261221a** — 카톡 안건접수 명의 표시를 「칸타빌 단체카톡방」으로 바꿨다(관리 시트 안내 문구와 서버 RPC `admin_promote_agenda`).
 
 ## 통계 탭 데이터 (RPC `admin_stats`)
 

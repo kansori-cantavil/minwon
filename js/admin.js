@@ -1,4 +1,4 @@
-/* 칸소리 민원 창구 — admin.js (v: 20261215c)
+/* 칸소리 민원 창구 — admin.js (v: 20261221a)
    관리사무소/칸소리 임원 모드. 비밀번호는 Supabase RPC(admin_login)에서만 검증하고,
    발급된 세션 토큰은 sessionStorage 에만 둔다(탭을 닫으면 사라짐).
    v20261212e: 중복 민원 표시(대표 선택 시트)·중복/고유 통계·중복 필터.
@@ -22,7 +22,8 @@
    v20261215a: 2단계 AI 회신 초안 — '관리소 회신' 칸 위 '✨ AI 회신 초안' 버튼. 지금 고른 상태
                (검토중/처리중/처리완료/처리불가) 기준으로 초안을 회신 칸에 채우기만 하고 자동 저장은 하지 않는다.
    v20261215c: 헤더 우측 '로그아웃' — 하단 로그아웃이 눈에 잘 띄지 않아 상단에도 둔다(로그인한 뒤에만 보임).
-               동작은 하단과 같은 logout() 하나를 함께 쓴다. */
+               동작은 하단과 같은 logout() 하나를 함께 쓴다.
+   v20261221a: 안건접수 안내 문구의 명의를 「칸타빌 단체카톡방」으로 바꾼다(서버 RPC admin_promote_agenda 와 동일). */
 (function () {
   var K = (window.KM = window.KM || {});
   var C = K.config, U = K.util, A = K.api;
@@ -773,7 +774,7 @@
         '<p class="dnote delnote">삭제는 되돌릴 수 없어요. 공감·처리 기록·첨부 사진도 함께 지워집니다.</p>';
     }
     if (canPromote) {
-      h += '<p class="dnote">안건접수하면 <b>접수</b> 상태로 바꿔 입주민 현황 맨 위에 「칸소리」 명의로 올립니다. ' +
+      h += '<p class="dnote">안건접수하면 <b>접수</b> 상태로 바꿔 입주민 현황 맨 위에 「칸타빌 단체카톡방」 명의로 올립니다. ' +
         '공개 의견은 빈칸으로 시작하고, 지금까지의 카톡 논의는 내부 메모로 옮겨 둡니다.</p>';
     }
     var el = K.ui.sheet(h);
@@ -856,7 +857,7 @@
     var el = K.ui.sheet('<button class="x" data-close="1" aria-label="닫기">✕</button>' +
       '<h3>안건으로 접수할까요?</h3>' +
       '<p class="sub">' + (r.ticket_no ? '<b>' + U.esc(r.ticket_no) + '</b> ' : '') +
-      U.esc(r.title) + '<br>입주민 현황에 <b>「칸소리」 명의의 접수 안건</b>으로 올라갑니다. 공개 의견은 빈칸입니다.</p>' +
+      U.esc(r.title) + '<br>입주민 현황에 <b>「칸타빌 단체카톡방」 명의의 접수 안건</b>으로 올라갑니다. 공개 의견은 빈칸입니다.</p>' +
       '<div class="sheet-acts"><button type="button" class="btn-line" data-close="1">취소</button>' +
       '<button type="button" class="btn-solid" data-ok>안건접수</button></div>');
     var ok = U.$('[data-ok]', el);
